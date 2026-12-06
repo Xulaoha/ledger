@@ -83,9 +83,42 @@ label { display:grid; gap:4px; min-width:0 }
 .sum b { display:block; font-size:17px }
 .today-panel { position:relative }
 .today-panel .sum { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(52px,.65fr) }
-.today-panel .nav { gap:4px }
-.today-panel .nav h2 { flex:1; text-align:center; min-width:0 }
-#today-date { padding-inline:4px }
+.day-tools { display:flex; align-items:center; gap:8px; margin-bottom:8px }
+.day-nav { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; flex:1; min-width:0; gap:4px }
+.day-nav button, .day-picker, .return-today {
+  border-radius:9999px; touch-action:manipulation; transition:transform 220ms cubic-bezier(0.22,1,0.36,1);
+}
+.day-nav button:not(:disabled):active, .day-picker:active, .return-today:active { transform:scale(.98); background:var(--accbg) }
+.day-picker {
+  position:relative; display:flex; align-items:center; justify-content:center; gap:4px; min-height:44px;
+  border:1px solid var(--line); background:var(--bg); padding:4px 8px; text-align:center; line-height:1.25;
+}
+.day-picker[data-other-day] { background:var(--accbg); border-color:var(--acc); color:var(--acc) }
+.day-picker #today-title { min-width:0; font-size:14px; overflow-wrap:anywhere }
+.day-picker:focus-within { outline:2px solid var(--acc); outline-offset:2px }
+#today-date {
+  position:absolute; inset:0; width:100%; height:100%; min-height:0; opacity:0; cursor:pointer;
+  appearance:auto; -webkit-appearance:auto; padding:0; touch-action:manipulation;
+}
+#today-date::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+.return-today {
+  display:block; margin:0 0 8px auto; padding-inline:12px; color:var(--acc); font-size:14px;
+  animation:return-today-in 250ms cubic-bezier(0.22,1,0.36,1) both;
+}
+@keyframes return-today-in { from { opacity:0; transform:translateY(-4px) } }
+@media (hover:hover) {
+  .day-nav button:not(:disabled):hover, .day-picker:hover, .return-today:hover { background:var(--accbg) }
+}
+@media (max-width:360px) {
+  .day-tools { gap:4px }
+  .day-nav { gap:2px }
+  .day-picker { gap:2px; padding-inline:4px }
+  .day-picker #today-title { font-size:13px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .day-nav button, .day-picker, .return-today { transition:none; animation:none }
+  .day-nav button:not(:disabled):active, .day-picker:active, .return-today:active { transform:none }
+}
 #today-list { margin-top:8px }
 .day-actions > summary::after { display:none }
 .day-actions > summary { display:grid; place-content:center; border:1px solid var(--line); border-radius:8px; font-size:21px }
@@ -252,15 +285,21 @@ legend { padding:0; margin-bottom:4px }
   </section>
 
   <section class="panel today-panel" aria-labelledby="today-title">
-    <div class="nav">
-      <button class="icon" type="button" id="day-prev" aria-label="前一天">‹</button>
-      <h2 id="today-title"><button class="quiet" type="button" id="today-date" title="回到今天"></button></h2>
-      <button class="icon" type="button" id="day-next" aria-label="后一天">›</button>
+    <div class="day-tools">
+      <div class="day-nav">
+        <button class="icon" type="button" id="day-prev" aria-label="前一天">‹</button>
+        <div class="day-picker" id="day-picker">
+          <h2 id="today-title" aria-live="polite" tabindex="-1"></h2><span aria-hidden="true">▾</span>
+          <input type="date" id="today-date" aria-label="选择日期" min="0001-01-01" max="9999-12-31" required>
+        </div>
+        <button class="icon" type="button" id="day-next" aria-label="后一天">›</button>
+      </div>
       <details class="day-actions" id="day-actions">
         <summary aria-label="当日操作">⋯</summary>
         <button type="button" id="clear-day">清空这一天</button>
       </details>
     </div>
+    <button class="return-today" type="button" id="return-today" hidden>回今天</button>
     <div class="sum">
       <div><small>当日支出</small><b class="money" id="day-out" data-money="expense"></b></div>
       <div><small>当日收入</small><b class="money" id="day-in" data-money="income"></b></div>
@@ -338,7 +377,7 @@ legend { padding:0; margin-bottom:4px }
       <p class="status" id="backup-msg" role="status"></p>
     </div>
   </details>
-  <footer class="version" id="version">版本 2026-11-23 · 备份交互</footer>
+  <footer class="version" id="version">版本 2026-12-06 · 日期选择</footer>
 </main>
 
 <div class="fab-wrap"><button class="fab" type="button" id="open-entry" aria-label="记一笔" aria-haspopup="dialog">＋</button></div>
@@ -423,11 +462,20 @@ function dayLabel(key, weekday = false) {
   const [, monthIndex, day] = key.split('-').map(Number);
   return `${monthIndex}月${day}日` + (weekday ? ' 周' + '日一二三四五六'[localDay(key).getDay()] : '');
 }
-function today(offset = 0) {
-  const date = new Date();
-  date.setHours(date.getHours() - prefs.dayStart);
+const relativeDayLabels = ['前天', '昨天', '今天', '明天', '后天'];
+function relativeDayLabel(key, current) {
+  const selected = localDay(key);
+  const reference = localDay(current);
+  // Local midnights may be 23 or 25 hours apart during daylight-saving changes.
+  const difference = Math.round((selected.setHours(0, 0, 0, 0) - reference.setHours(0, 0, 0, 0)) / 86400000);
+  const relative = relativeDayLabels[difference + 2];
+  if (relative) return `${relative} · ${dayLabel(key)}`;
+  if (selected.getFullYear() !== reference.getFullYear()) return `${selected.getFullYear()}年${dayLabel(key)}`;
+  return dayLabel(key, true);
+}
+function accountingToday(date = new Date()) {
   const key = dayKey(date);
-  return offset ? shiftDay(key, offset) : key;
+  return date.getHours() < prefs.dayStart ? shiftDay(key, -1) : key;
 }
 // Put all displayed data in text nodes or form values, so it is never parsed as HTML.
 function element(tag, text, className) {
@@ -478,14 +526,14 @@ function calendarDays(key) {
   return new Date(year, index, 0).getDate();
 }
 function elapsedDays(key) {
-  const now = today();
+  const now = accountingToday();
   const current = now.slice(0, 7);
   return key === current ? Number(now.slice(8)) : key < current ? calendarDays(key) : 0;
 }
 function demoLedger() {
   const data = emptyLedger();
   for (let offset = -5; offset <= 0; offset++) {
-    const key = monthOffset(today().slice(0, 7), offset);
+    const key = monthOffset(accountingToday().slice(0, 7), offset);
     const days = elapsedDays(key);
     function record(day, type, amt, acc, fields) {
       data.tx.push({id:data.tx.length + 1, date:key + '-' + pad(Math.min(day, days)), type, amt, acc, ...fields});
@@ -510,12 +558,12 @@ function demoLedger() {
       record(days, 'transfer', 14, 'a2', {to:'a1'});
     }
   }
-  const key = today().slice(0, 7);
+  const key = accountingToday().slice(0, 7);
   const fixture = new URLSearchParams(location.search).get('scenario');
   if (fixture === 'positive' || fixture === 'zero') {
     const current = data.tx.filter(tx => tx.date.slice(0, 7) === key);
     const {income, expense} = dayTotals(current);
-    data.tx.push({id:data.tx.length + 1, date:today(), type:'income', amt:roundMoney(expense - income + (fixture === 'positive' ? 500 : 0)), acc:'a2', cat:'工资'});
+    data.tx.push({id:data.tx.length + 1, date:accountingToday(), type:'income', amt:roundMoney(expense - income + (fixture === 'positive' ? 500 : 0)), acc:'a2', cat:'工资'});
   }
   const targets = fixture === 'positive' ? [-9.9, 760, -247.9] :
     fixture === 'zero' ? [-9.9, 257.8, -247.9] : [-9.9, -32, -247.9, 1.15];
@@ -541,8 +589,12 @@ function loadPrefs() {
     colorScheme:saved?.colorScheme === 'green-income' ? 'green-income' : 'red-income'};
 }
 const prefs = loadPrefs();
-let logicalToday = today();
+const dayPicker = $('today-date');
+const startedAt = new Date();
+let calendarToday = dayKey(startedAt);
+let logicalToday = accountingToday(startedAt);
 let viewedDay = logicalToday;
+let dayFollow = 'accounting';
 let state = demo ? demoLedger() : load();
 let month = logicalToday.slice(0, 7);
 let type = 'expense';
@@ -560,7 +612,7 @@ const storageError = '未能保存，请确认浏览器允许此网站存储数�
 let savedScroll = 0;
 let toastTimer;
 let entryDay;
-let entryFollowsDay = false;
+let entryDayFollow = null;
 let editingEntry;
 let addDraft;
 const pendingClears = new Set();
@@ -814,7 +866,7 @@ function transactionNodes(groups, container, showDate = true) {
         edit.setAttribute('aria-label', `编辑记录：${t.note || name}，${account}，${amount.textContent}`);
         edit.append(title, amount);
         row.append(edit);
-        row.addEventListener('click', () => openEntry(t.date, false, t, edit));
+        row.addEventListener('click', () => openEntry(t.date, null, t, edit));
       } else {
         row.append(title, amount);
       }
@@ -857,10 +909,17 @@ function dayTotals(entries) {
 function renderDay() {
   const entries = state.tx.filter(t => t.date === viewedDay).sort(recentFirst);
   const totals = dayTotals(entries);
-  $('today-date').textContent = '今日 · ' + dayLabel(viewedDay, true);
-  $('today-date').setAttribute('aria-label', '今日：' + dayLabel(viewedDay, true) + '，回到今天');
-  $('day-prev').disabled = viewedDay <= '0001-01-01';
-  $('day-next').disabled = viewedDay >= logicalToday;
+  const label = relativeDayLabel(viewedDay, calendarToday);
+  const title = $('today-title');
+  if (title.textContent !== label) title.textContent = label;
+  if (dayPicker.value !== viewedDay) dayPicker.value = viewedDay;
+  const isOtherDay = viewedDay !== calendarToday;
+  $('day-picker').toggleAttribute('data-other-day', isOtherDay);
+  const returnToday = $('return-today');
+  if (!isOtherDay && document.activeElement === returnToday) title.focus({preventScroll:true});
+  returnToday.hidden = !isOtherDay;
+  $('day-prev').disabled = viewedDay <= dayPicker.min;
+  $('day-next').disabled = viewedDay >= dayPicker.max;
   $('day-in').textContent = money(totals.income);
   $('day-out').textContent = money(totals.expense);
   $('day-count').textContent = entries.length;
@@ -875,43 +934,60 @@ function renderLedger() {
   renderMonth();
 }
 function refreshDayBoundary() {
-  const current = today();
-  if (current === logicalToday) return;
-  const previous = logicalToday;
-  const previousMonth = previous.slice(0, 7);
-  const currentMonth = current.slice(0, 7);
-  logicalToday = current;
-  if (viewedDay === previous || viewedDay > current) {
-    viewedDay = current;
+  const now = new Date();
+  const currentCalendarDate = dayKey(now);
+  const currentAccountingDate = accountingToday(now);
+  const calendarChanged = currentCalendarDate !== calendarToday;
+  const accountingChanged = currentAccountingDate !== logicalToday;
+  if (!calendarChanged && !accountingChanged) return;
+  const previousMonth = logicalToday.slice(0, 7);
+  calendarToday = currentCalendarDate;
+  logicalToday = currentAccountingDate;
+  const currentMonth = logicalToday.slice(0, 7);
+  const followedDate = currentDayFor(dayFollow);
+  const viewChanged = dayFollow && viewedDay !== followedDate;
+  if (viewChanged) {
+    viewedDay = followedDate;
     $('day-actions').open = false;
   }
-  if ($('entry').open && entryFollowsDay && entryDay === previous) {
-    $('date').value = entryDay = current;
+  if ($('entry').open && entryDayFollow) {
+    const currentEntryDate = currentDayFor(entryDayFollow);
+    if (entryDay !== currentEntryDate) $('date').value = entryDay = currentEntryDate;
   }
   if (month === previousMonth && previousMonth !== currentMonth) {
     month = currentMonth;
     expandedDates = undefined;
     selectedSlice = selectedDay = null;
   }
-  renderDay();
-  renderMonth();
+  if (calendarChanged || viewChanged) renderDay();
+  if (accountingChanged) renderMonth();
+}
+function currentDayFor(follow) {
+  return follow === 'calendar' ? calendarToday : logicalToday;
 }
 function viewDay(date) {
   viewedDay = date;
+  dayFollow = date === calendarToday ? 'calendar' : null;
   $('day-actions').open = false;
   renderDay();
 }
 $('day-prev').addEventListener('click', () => {
   refreshDayBoundary();
-  if (viewedDay > '0001-01-01') viewDay(shiftDay(viewedDay, -1));
+  if (viewedDay > dayPicker.min) viewDay(shiftDay(viewedDay, -1));
 });
 $('day-next').addEventListener('click', () => {
   refreshDayBoundary();
-  if (viewedDay < logicalToday) viewDay(shiftDay(viewedDay, 1));
+  if (viewedDay < dayPicker.max) viewDay(shiftDay(viewedDay, 1));
 });
-$('today-date').addEventListener('click', () => {
+dayPicker.addEventListener('change', () => {
+  const date = dayPicker.validity.valid ? dayPicker.value : '';
   refreshDayBoundary();
-  viewDay(logicalToday);
+  if (date) viewDay(date);
+  else dayPicker.value = viewedDay;
+});
+$('return-today').addEventListener('click', () => {
+  refreshDayBoundary();
+  viewDay(calendarToday);
 });
 document.addEventListener('click', event => {
   const menu = $('day-actions');
@@ -947,7 +1023,7 @@ function offerUndo(entries) {
     remove();
     renderLedger();
     if ($('entry').open) $('amt').focus({preventScroll:true});
-    else $('today-date').focus({preventScroll:true});
+    else $('today-title').focus({preventScroll:true});
     showToast('已撤销清空');
   });
   notice.append(element('span', `已清空 ${entries.length} 笔 ·`), undo);
@@ -973,7 +1049,7 @@ $('clear-day').addEventListener('click', () => {
     $('day-actions').open = false;
     renderLedger();
     offerUndo(entries);
-    openEntry(date, false);
+    openEntry(date, null);
   });
 });
 function setDateExpanded(toggle, expanded) {
@@ -1066,7 +1142,7 @@ function renderTopExpenses(entries) {
 }
 function renderMonth() {
   const [year, index] = month.split('-').map(Number);
-  const current = today().slice(0, 7);
+  const current = accountingToday().slice(0, 7);
   $('mlabel').textContent = year + '年' + pad(index) + '月';
   $('next').disabled = month >= current;
   const all = monthData(month, false);
@@ -1089,7 +1165,7 @@ function selectMonth(key) {
 }
 $('prev').addEventListener('click', () => selectMonth(monthOffset(month, -1)));
 $('next').addEventListener('click', () => selectMonth(monthOffset(month, 1)));
-$('mlabel').addEventListener('click', () => selectMonth(today().slice(0, 7)));
+$('mlabel').addEventListener('click', () => selectMonth(accountingToday().slice(0, 7)));
 $('toggle-dates').addEventListener('click', () => {
   const list = $('list');
   const expand = !!list.querySelector('.day-toggle[aria-expanded="false"]');
@@ -1613,24 +1689,24 @@ function fitEntryViewport() {
 }
 window.visualViewport?.addEventListener('resize', fitEntryViewport);
 window.visualViewport?.addEventListener('scroll', fitEntryViewport);
-function setEntryDate(date, followsDay) {
+function setEntryDate(date, follow) {
   $('date').value = entryDay = date;
-  entryFollowsDay = followsDay;
+  entryDayFollow = follow;
 }
 $('date-today').addEventListener('click', () => {
   refreshDayBoundary();
-  setEntryDate(logicalToday, !editingEntry);
+  setEntryDate(calendarToday, editingEntry ? null : 'calendar');
 });
 $('date-yesterday').addEventListener('click', () => {
   refreshDayBoundary();
-  setEntryDate(shiftDay(logicalToday, -1), false);
+  setEntryDate(shiftDay(calendarToday, -1), null);
 });
-$('date').addEventListener('input', () => { entryFollowsDay = false; });
+$('date').addEventListener('input', () => { entryDayFollow = null; });
 $('open-entry').addEventListener('click', () => {
   refreshDayBoundary();
-  openEntry(viewedDay, viewedDay === logicalToday);
+  openEntry(viewedDay, dayFollow);
 });
-function openEntry(date, followsDay, edit, trigger) {
+function openEntry(date, follow, edit, trigger) {
   if (sheet.open) return;
   editingEntry = edit;
   entrySelection = {expense:{...prefs.expense}, income:{...prefs.income}, transfer:{}};
@@ -1643,7 +1719,7 @@ function openEntry(date, followsDay, edit, trigger) {
     $('note').value = edit.note ?? '';
   }
   destination = edit?.to;
-  setEntryDate(date, followsDay);
+  setEntryDate(date, follow);
   $('entry-oneoff').checked = !!edit && isOneoff(edit);
   $('entry-title').textContent = edit ? '编辑记录' : '记一笔';
   $('add').textContent = edit ? '保存修改' : '记下';
@@ -1860,7 +1936,13 @@ renderManagement();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDayBoundary(); });
 window.addEventListener('pageshow', refreshDayBoundary);
 window.addEventListener('focus', refreshDayBoundary);
-setInterval(refreshDayBoundary, 60000);
+function scheduleDayBoundary() {
+  setTimeout(function checkDayBoundary() {
+    refreshDayBoundary();
+    scheduleDayBoundary();
+  }, 60000 - Date.now() % 60000);
+}
+scheduleDayBoundary();
 </script>
 </body>
 </html>
