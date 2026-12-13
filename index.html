@@ -79,7 +79,19 @@ label { display:grid; gap:4px; min-width:0 }
 .month small, .sum small { display:block; color:var(--mute); font-size:13px }
 .month button { padding:2px 8px; font-weight:700 }
 .nav h2 { margin:0; line-height:1.25 }
-.sum > div { background:var(--bg); border-radius:8px; padding:5px 9px }
+.sum > * { background:var(--bg); border-radius:8px; padding:5px 9px }
+.sum button { border:0; text-align:left }
+.sum button small::after { content:"›"; float:right; color:var(--acc); font-weight:700 }
+.sum button:active { background:var(--accbg) }
+.tx.transfer .tx-title { color:var(--mute) }
+body.summary-open { overflow:hidden }
+#summary-scroll { display:block; padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)) }
+#summary-total { font-size:24px }
+#breakdown { margin:12px 0 18px }
+#breakdown > div { display:grid; grid-template-columns:minmax(0,1fr) auto 58px; gap:6px; align-items:center; margin-top:8px; overflow-wrap:anywhere }
+#breakdown small { color:var(--mute); text-align:right }
+#breakdown i { display:block; height:4px; border-radius:4px; background:var(--acc); margin-top:3px }
+#summary-list .tx { grid-template-columns:minmax(0,1fr); border-bottom:1px solid var(--line) }
 .sum b { display:block; font-size:17px }
 .today-panel { position:relative }
 .today-panel .sum { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(52px,.65fr) }
@@ -301,8 +313,8 @@ legend { padding:0; margin-bottom:4px }
     </div>
     <button class="return-today" type="button" id="return-today" hidden>回今天</button>
     <div class="sum">
-      <div><small>当日支出</small><b class="money" id="day-out" data-money="expense"></b></div>
-      <div><small>当日收入</small><b class="money" id="day-in" data-money="income"></b></div>
+      <button data-range="day" aria-haspopup="dialog"><small>当日支出</small><b class="money" id="day-out" data-money="expense"></b></button>
+      <button data-range="day" aria-haspopup="dialog"><small>当日收入</small><b class="money" id="day-in" data-money="income"></b></button>
       <div><small>笔数</small><b class="money" id="day-count" data-money="neutral"></b></div>
     </div>
     <div id="today-list"></div>
@@ -315,10 +327,12 @@ legend { padding:0; margin-bottom:4px }
       <button class="icon" type="button" id="next" aria-label="下个月">›</button>
     </div>
     <div class="sum">
-      <div><small>本月累计收入</small><b class="money" id="s-in" data-money="income"></b></div>
-      <div><small>本月累计支出</small><b class="money" id="s-out" data-money="expense"></b></div>
+      <button data-range="month" aria-haspopup="dialog"><small>本月收入</small><b class="money" id="s-in" data-money="income"></b></button>
+      <button data-range="month" aria-haspopup="dialog"><small>本月支出</small><b class="money" id="s-out" data-money="expense"></b></button>
       <div><small>日均支出</small><b class="money" id="s-avg" data-money="expense"></b></div>
       <div><small>结余</small><b class="money" id="s-net" data-money="neutral"></b></div>
+      <button data-range="all" aria-haspopup="dialog"><small>累计收入</small><b class="money" id="all-in" data-money="income"></b></button>
+      <button data-range="all" aria-haspopup="dialog"><small>累计支出</small><b class="money" id="all-out" data-money="expense"></b></button>
     </div>
   </section>
 
@@ -345,7 +359,7 @@ legend { padding:0; margin-bottom:4px }
       <button class="quiet" type="button" id="toggle-dates" aria-controls="list" hidden>全部展开</button>
     </div>
     <div id="list"></div>
-    <p class="empty transfer-note">账户之间的转账不计入收入和支出。</p>
+    <p class="empty transfer-note">转账本金不计入收支，手续费从转出账户扣除并计入支出。</p>
   </section>
 
   <details class="panel settings" id="account-management">
@@ -377,7 +391,7 @@ legend { padding:0; margin-bottom:4px }
       <p class="status" id="backup-msg" role="status"></p>
     </div>
   </details>
-  <footer class="version" id="version">版本 2026-12-06 · 日期选择</footer>
+  <footer class="version" id="version">版本 2026-12-13 · 转账与收支明细</footer>
 </main>
 
 <div class="fab-wrap"><button class="fab" type="button" id="open-entry" aria-label="记一笔" aria-haspopup="dialog">＋</button></div>
@@ -392,6 +406,17 @@ legend { padding:0; margin-bottom:4px }
       <button data-money="danger" type="submit" value="confirm" id="confirm-action"></button>
     </div>
   </form>
+</dialog>
+<dialog class="sheet" id="summary" aria-labelledby="summary-title">
+  <div class="sheet-panel">
+    <header class="sheet-header"><h2 id="summary-title"></h2><button class="quiet" id="close-summary">关闭</button></header>
+    <div class="entry-scroll" id="summary-scroll">
+      <b class="money" id="summary-total"></b>
+      <div id="breakdown"></div>
+      <h3>交易记录</h3>
+      <div id="summary-list"></div>
+    </div>
+  </div>
 </dialog>
 <dialog class="sheet" id="entry" aria-labelledby="entry-title">
   <div class="sheet-panel" id="entry-panel">
@@ -412,6 +437,7 @@ legend { padding:0; margin-bottom:4px }
       </div>
       <fieldset><legend id="t-acc">从哪个账户付</legend><div class="choices" id="acc"></div></fieldset>
       <fieldset id="l-to" hidden><legend>转入账户</legend><div class="choices" id="to"></div></fieldset>
+      <label id="l-fee" hidden>手续费（选填，从转出账户扣除）<input id="fee" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></label>
       <fieldset id="l-cat"><legend id="t-cat">分类</legend><div class="choices cat-choices" id="cat" aria-describedby="category-hint"></div><p class="category-hint" id="category-hint" aria-live="polite"></p></fieldset>
       <label class="check-row" id="entry-oneoff-row"><input type="checkbox" role="switch" id="entry-oneoff">一次性大额（不计入日常统计）</label>
       <label>备注<input id="note" placeholder="可不填"></label>
@@ -504,7 +530,8 @@ function isLedger(value) {
   return Array.isArray(value?.accounts) && Array.isArray(value?.tx) &&
     value.accounts.every(a => a && ['number','string'].includes(typeof a.id) && typeof a.name === 'string') &&
     value.tx.every(t => t && ['number','string'].includes(typeof t.id) && typeof t.date === 'string' &&
-      ['expense','income','transfer'].includes(t.type) && Number.isFinite(Number(t.amt)));
+      ['expense','income','transfer'].includes(t.type) && Number.isFinite(Number(t.amt)) &&
+      (t.type !== 'transfer' || t.fee == null || validFee(Number(t.fee))));
 }
 function emptyLedger() {
   return {accounts:[{id:'a1',name:'微信',open:0},{id:'a2',name:'余额宝',open:0},{id:'a3',name:'小荷包',open:0}],tx:[]};
@@ -678,15 +705,29 @@ function balanceWarning() {
   return moneyNode('span', '负余额', 'warn', 'balance-warning');
 }
 const balanceAmount = amount => amount < 0 ? signed(amount) : money(amount);
+function validFee(value) {
+  return value >= 0 && Number.isSafeInteger(Math.round(value * 100)) && roundMoney(value) === value;
+}
+// A fee is a reporting view of its transfer. Only the original record is persisted.
+const originalTransfer = Symbol('originalTransfer');
+function flowEntry(t) {
+  if (t.type !== 'transfer') return t;
+  if (!(Number(t.fee) > 0)) return null;
+  return {id:t.id, date:t.date, acc:t.acc, type:'expense', amt:Number(t.fee),
+    cat:'转账手续费', note:t.note, [originalTransfer]:t};
+}
 function balances() {
   const result = new Map(state.accounts.map(a => [a.id, Number(a.open) || 0]));
   function add(id, amount) {
-    if (result.has(id)) result.set(id, result.get(id) + amount);
+    if (result.has(id)) result.set(id, roundMoney(result.get(id) + amount));
   }
   for (const t of state.tx) {
     const amount = Number(t.amt);
     add(t.acc, t.type === 'income' ? amount : -amount);
-    if (t.type === 'transfer') add(t.to, amount);
+    if (t.type === 'transfer') {
+      add(t.acc, -Number(t.fee ?? 0));
+      add(t.to, amount);
+    }
   }
   return result;
 }
@@ -836,12 +877,13 @@ function toggleOneoff(t, container) {
 function transactionNodes(groups, container, showDate = true) {
   const accounts = new Map(state.accounts.map(a => [a.id, a.name]));
   const accountName = id => accounts.get(id) ?? '已删除账户';
-  const editable = container.id === 'list';
+  const summary = container.id === 'summary-list';
+  const editable = container.id === 'list' || summary;
   return groups.map(([date, entries]) => {
     const group = element('div', undefined, 'day-group');
     if (showDate) {
       const header = element('h3', undefined, 'day');
-      const expense = entries.reduce((sum, t) => sum + (t.type === 'expense' ? Number(t.amt) : 0), 0);
+      const {expense} = dayTotals(entries);
       header.append(element('span', date));
       if (expense) header.append(moneyNode('span', '支出 ' + money(expense), 'expense'));
       group.append(header);
@@ -852,9 +894,12 @@ function transactionNodes(groups, container, showDate = true) {
       const transfer = t.type === 'transfer';
       const from = accountName(t.acc);
       const name = transfer ? '转账' : category;
-      const account = transfer ? from + ' → ' + accountName(t.to) : from;
+      const record = t[originalTransfer] ?? t;
+      const account = record.type === 'transfer' ? from + ' → ' + accountName(record.to) : from;
+      if (transfer) row.classList.add('transfer');
       const title = element('span', t.note || name, 'tx-title');
       title.append(element('small', t.note ? name + ' · ' + account : account));
+      if (transfer && Number(t.fee) > 0) title.append(element('small', '手续费 ¥' + money(Number(t.fee))));
       const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '−' : '';
       const amount = moneyNode('span', sign + money(Number(t.amt)), transfer ? 'neutral' : t.type);
       if (editable) {
@@ -866,11 +911,15 @@ function transactionNodes(groups, container, showDate = true) {
         edit.setAttribute('aria-label', `编辑记录：${t.note || name}，${account}，${amount.textContent}`);
         edit.append(title, amount);
         row.append(edit);
-        row.addEventListener('click', () => openEntry(t.date, null, t, edit));
+        row.addEventListener('click', () => openEntry(record.date, null, record, edit));
       } else {
         row.append(title, amount);
       }
-      if (t.type === 'expense') {
+      if (summary) {
+        group.append(row);
+        continue;
+      }
+      if (t.type === 'expense' && !t[originalTransfer]) {
         row.classList.add('expense-row');
         const flag = button(isOneoff(t) ? '一次性 ✓' : '设为一次性', 'tx-flag', event => {
           event.stopPropagation();
@@ -884,8 +933,10 @@ function transactionNodes(groups, container, showDate = true) {
       }
       const remove = button('×', 'icon quiet tx-remove', event => {
         event.stopPropagation();
-        confirmAction('删除这笔记录', '确定删除这笔记录吗？账户余额会随之变化。', '确认删除', () => {
-          if (save({...state, tx:state.tx.filter(entry => entry !== t)})) {
+        const prompt = t[originalTransfer] ? '删除手续费会一并删除原转账，两个账户的余额都会恢复。确定删除整笔转账吗？' :
+          '确定删除这笔记录吗？账户余额会随之变化。';
+        confirmAction('删除这笔记录', prompt, '确认删除', () => {
+          if (save({...state, tx:state.tx.filter(entry => entry !== record)})) {
             renderLedger();
             const focusId = {'today-list':'today-date', list:'list-title'}[container.id] ?? 'stat-panel';
             $(focusId).focus({preventScroll:true});
@@ -894,7 +945,7 @@ function transactionNodes(groups, container, showDate = true) {
           }
         });
       });
-      remove.setAttribute('aria-label', '删除这笔');
+      remove.setAttribute('aria-label', t[originalTransfer] ? '删除原转账和手续费' : '删除这笔');
       row.append(remove);
       group.append(row);
     }
@@ -903,7 +954,11 @@ function transactionNodes(groups, container, showDate = true) {
 }
 function dayTotals(entries) {
   const totals = {expense:0, income:0, transfer:0};
-  for (const tx of entries) totals[tx.type] += tx.type === 'transfer' ? 1 : Number(tx.amt);
+  for (const tx of entries) {
+    if (tx.type === 'transfer') totals.transfer++;
+    const flow = flowEntry(tx);
+    if (flow) totals[flow.type] += Number(flow.amt);
+  }
   return totals;
 }
 function renderDay() {
@@ -961,6 +1016,7 @@ function refreshDayBoundary() {
   }
   if (calendarChanged || viewChanged) renderDay();
   if (accountingChanged) renderMonth();
+  else if (viewChanged && $('summary').open) renderSummary();
 }
 function currentDayFor(follow) {
   return follow === 'calendar' ? calendarToday : logicalToday;
@@ -1108,7 +1164,9 @@ function monthData(key, exclude) {
   const skipped = {count:0, amount:0};
   const calendar = Array(calendarDays(key)).fill(0);
   const included = [];
-  for (const t of entries) {
+  for (const record of entries) {
+    const t = flowEntry(record);
+    if (!t) continue;
     const amount = Number(t.amt);
     if (exclude && isOneoff(t)) {
       skipped.count++;
@@ -1116,7 +1174,6 @@ function monthData(key, exclude) {
       continue;
     }
     included.push(t);
-    if (t.type === 'transfer') continue;
     totals[t.type] += amount;
     const day = Number(t.date.slice(8));
     if (t.type === 'expense' && day > 0 && day <= calendar.length) calendar[day - 1] += amount;
@@ -1152,7 +1209,11 @@ function renderMonth() {
   $('s-avg').textContent = money(stats.average);
   setNet($('s-net'), all.totals.net);
   renderStatistics(stats);
-  renderTopExpenses(all.entries);
+  const lifetime = dayTotals(state.tx);
+  $('all-in').textContent = money(lifetime.income);
+  $('all-out').textContent = money(lifetime.expense);
+  if ($('summary').open) renderSummary();
+  renderTopExpenses(all.included);
   renderTransactions(all.entries);
 }
 function selectMonth(key) {
@@ -1228,6 +1289,57 @@ function detailContents(container, heading, entries, close) {
   container.replaceChildren(header, ...(entries.length ? transactionNodes(transactionGroups(entries), container) :
     [element('p', '当天还没有记录。', 'empty')]));
 }
+function rankedCategories(entries) {
+  const amounts = new Map();
+  for (const t of entries) {
+    const name = categoryName(t);
+    amounts.set(name, (amounts.get(name) ?? 0) + Number(t.amt));
+  }
+  return [...amounts].sort((a, b) => b[1] - a[1]);
+}
+const summarySheet = $('summary');
+function renderSummary() {
+  const {range, kind} = summarySheet.dataset;
+  const label = kind === 'expense' ? '支出' : '收入';
+  const period = range === 'day' ? viewedDay : range === 'month' ? month : '';
+  const entries = state.tx.filter(t => t.date.startsWith(period)).map(flowEntry).filter(t => t?.type === kind);
+  const total = dayTotals(entries)[kind];
+  $('summary-title').textContent = (period || '累计') + label + '明细 · 共 ' + entries.length + ' 笔';
+  $('summary-total').dataset.money = kind;
+  $('summary-total').textContent = '¥' + money(total);
+  const breakdown = $('breakdown');
+  breakdown.replaceChildren(element('h3', kind === 'income' ? '收入来源' : '支出分类'));
+  breakdown.hidden = !entries.length;
+  for (const [name, amount] of rankedCategories(entries)) {
+    const row = element('div');
+    const category = element('span', name);
+    const percent = total ? amount / total * 100 : 0;
+    const bar = element('i');
+    bar.style.width = percent + '%';
+    category.append(bar);
+    row.append(category, element('b', '¥' + money(amount), 'money'), element('small', percent.toFixed(1) + '%'));
+    breakdown.append(row);
+  }
+  const list = $('summary-list');
+  list.replaceChildren(...transactionNodes(transactionGroups(entries), list));
+  if (!entries.length) list.append(element('p', '这段时间还没有' + label + '。', 'empty'));
+}
+for (const card of document.querySelectorAll('.sum button[data-range]')) {
+  card.addEventListener('click', () => {
+    refreshDayBoundary();
+    summarySheet.dataset.range = card.dataset.range;
+    summarySheet.dataset.kind = card.querySelector('b').dataset.money;
+    renderSummary();
+    document.body.classList.add('summary-open');
+    summarySheet.showModal();
+    $('summary-scroll').scrollTop = 0;
+  });
+}
+$('close-summary').addEventListener('click', () => summarySheet.close());
+summarySheet.addEventListener('click', event => {
+  if (event.target === summarySheet) summarySheet.close();
+});
+summarySheet.addEventListener('close', () => document.body.classList.remove('summary-open'));
 function renderComposition(panel, data) {
   const kind = compositionType;
   const label = kind === 'expense' ? '支出' : '收入';
@@ -1236,14 +1348,9 @@ function renderComposition(panel, data) {
     selectedSlice = null;
     renderStatistics(data);
   }));
-  const amounts = new Map();
   const entries = data.included.filter(t => t.type === kind);
-  for (const t of entries) {
-    const name = categoryName(t);
-    amounts.set(name, (amounts.get(name) ?? 0) + Number(t.amt));
-  }
   const total = data.totals[kind];
-  const ranked = [...amounts].sort((a, b) => b[1] - a[1])
+  const ranked = rankedCategories(entries)
     .map(([name, amount], index) => ({name, amount, index, group:false}));
   if (total <= 0 || !ranked.length) {
     panel.append(element('p', '本月没有可统计的' + label + '。', 'empty'));
@@ -1645,6 +1752,7 @@ function renderEntry() {
   }
   const transfer = type === 'transfer';
   $('l-to').hidden = !transfer;
+  $('l-fee').hidden = !transfer;
   $('l-cat').hidden = transfer;
   $('entry-oneoff-row').hidden = type !== 'expense';
   $('t-acc').textContent = transfer ? '转出账户' : type === 'income' ? '收入到' : '从哪个账户付';
@@ -1711,7 +1819,8 @@ function openEntry(date, follow, edit, trigger) {
   editingEntry = edit;
   entrySelection = {expense:{...prefs.expense}, income:{...prefs.income}, transfer:{}};
   if (edit) {
-    addDraft = {type, amount:$('amt').value, note:$('note').value, trigger};
+    addDraft = {type, amount:$('amt').value, note:$('note').value, fee:$('fee').value, trigger};
+    $('fee').value = edit.type === 'transfer' && Number(edit.fee) ? edit.fee : '';
     type = edit.type;
     for (const selection of Object.values(entrySelection)) selection.account = edit.acc;
     entrySelection[type].category = edit.cat;
@@ -1745,6 +1854,7 @@ function closeEntry() {
     type = addDraft.type;
     $('amt').value = addDraft.amount;
     $('note').value = addDraft.note;
+    $('fee').value = addDraft.fee;
     returnFocus = addDraft.trigger?.isConnected ? addDraft.trigger : $('list-title');
   }
   editingEntry = addDraft = undefined;
@@ -1794,11 +1904,19 @@ $('entry-form').addEventListener('submit', event => {
   const date = $('date').value || entryDay;
   const tx = {...edit, id:edit?.id ?? nextTransactionId(), date, type, amt:keepAmount ? edit.amt : amount, acc:source, note:$('note').value.trim()};
   if (type === 'transfer') {
+    const fee = Number($('fee').value);
+    if ($('fee').validity.badInput || !validFee(fee)) {
+      message.textContent = '手续费不能为负，最多保留两位小数。';
+      $('fee').focus();
+      return;
+    }
+    tx.fee = fee;
     tx.to = destination;
     delete tx.cat;
   } else {
     tx.cat = entrySelection[type].category;
     delete tx.to;
+    delete tx.fee;
   }
   if (type === 'expense' && $('entry-oneoff').checked) tx.oneoff = true;
   else delete tx.oneoff;
@@ -1822,18 +1940,23 @@ $('entry-form').addEventListener('submit', event => {
     savePrefs({[type]:{account:source, category:tx.cat}});
   }
   const entryMonth = date.slice(0, 7);
-  if (month !== entryMonth) {
+  const fromSummary = $('summary').open;
+  if (!fromSummary && month !== entryMonth) {
     month = entryMonth;
     expandedDates = undefined;
     selectedSlice = null;
     selectedDay = null;
   }
-  expandedDates ??= new Set();
-  expandedDates.add(date);
-  if (!edit) $('amt').value = $('note').value = '';
+  if (!fromSummary) {
+    expandedDates ??= new Set();
+    expandedDates.add(date);
+  }
+  if (!edit) $('amt').value = $('note').value = $('fee').value = '';
   closeEntry();
   renderLedger();
-  if (edit) {
+  if (fromSummary) {
+    $('close-summary').focus({preventScroll:true});
+  } else if (edit) {
     const group = [...$('list').querySelectorAll('.day-toggle')].find(toggle => toggle.dataset.date === date);
     const rows = group && $(group.getAttribute('aria-controls'));
     const control = [...(rows?.querySelectorAll('.tx-edit') ?? [])].find(button => button.dataset.txId === String(tx.id));
