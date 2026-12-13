@@ -66,7 +66,7 @@ label { display:grid; gap:4px; min-width:0 }
 .empty, .status { color:var(--mute); font-size:14px }
 .status:not(:empty) { margin-top:6px }
 .accs, .sum { display:grid; grid-template-columns:repeat(2,1fr); gap:6px }
-.accs > *, .sum > * { min-width:0 }
+.accs > * { min-width:0 }
 .acc-card { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; column-gap:2px; padding:3px 3px 3px 8px; border:1px solid var(--line); border-radius:8px }
 .acc-name { display:block; color:var(--mute); font-size:13px; overflow-wrap:anywhere }
 .acc-card b { display:block; font-size:17px }
@@ -75,11 +75,21 @@ label { display:grid; gap:4px; min-width:0 }
 .fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px }
 .account-form .fields, .managed-row { grid-template-columns:minmax(0,1fr) auto; align-items:end }
 .nav { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:-4px 0 4px }
-.month { text-align:center }
+.month { text-align:center; min-width:0 }
 .month small, .sum small { display:block; color:var(--mute); font-size:13px }
 .month button { padding:2px 8px; font-weight:700 }
-.nav h2 { margin:0; line-height:1.25 }
-.sum > * { background:var(--bg); border-radius:8px; padding:5px 9px }
+.month h2 { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; line-height:1.25 }
+#return-month, #all-months { padding-inline:5px; font-size:13px; color:var(--acc) }
+#all-months[aria-pressed="true"] { background:var(--accbg); border-color:var(--acc) }
+.list-nav { gap:3px; margin-top:4px }
+.month-trigger { padding-inline:3px; font-weight:600 }
+.month-trigger::after { content:" ▾"; color:var(--acc) }
+#month-picker { padding:12px; max-height:85%; overflow:auto }
+#month-grid { gap:8px }
+#month-grid button { position:relative; min-height:50px; font-size:16px }
+#month-grid [data-records]::after { content:""; position:absolute; bottom:5px; width:5px; height:5px; border-radius:50%; background:var(--acc) }
+#month-picker footer { display:flex; align-items:center; justify-content:space-between; margin-top:8px }
+.sum > * { background:var(--bg); border-radius:8px; padding:5px 9px; min-width:0 }
 .sum button { border:0; text-align:left }
 .sum button small::after { content:"›"; float:right; color:var(--acc); font-weight:700 }
 .sum button:active { background:var(--accbg) }
@@ -323,7 +333,7 @@ legend { padding:0; margin-bottom:4px }
   <section class="panel" aria-labelledby="mlabel">
     <div class="nav">
       <button class="icon" type="button" id="prev" aria-label="上个月">‹</button>
-      <div class="month"><h2><button class="quiet" type="button" id="mlabel" title="回到本月"></button></h2><small>月度汇总</small></div>
+      <div class="month"><h2><button class="quiet month-trigger" id="mlabel" aria-haspopup="dialog"></button><button class="quiet" id="return-month" hidden>回本月</button></h2><small>月度汇总</small></div>
       <button class="icon" type="button" id="next" aria-label="下个月">›</button>
     </div>
     <div class="sum">
@@ -358,6 +368,12 @@ legend { padding:0; margin-bottom:4px }
       <h2 id="list-title" tabindex="-1">明细</h2>
       <button class="quiet" type="button" id="toggle-dates" aria-controls="list" hidden>全部展开</button>
     </div>
+    <div class="nav list-nav">
+      <button class="icon" id="list-prev" aria-label="明细上个月">‹</button>
+      <button class="quiet month-trigger" id="list-month" aria-haspopup="dialog"></button>
+      <button class="icon" id="list-next" aria-label="明细下个月">›</button>
+      <button id="all-months" aria-pressed="false" aria-controls="list">全部</button>
+    </div>
     <div id="list"></div>
     <p class="empty transfer-note">转账本金不计入收支，手续费从转出账户扣除并计入支出。</p>
   </section>
@@ -381,7 +397,12 @@ legend { padding:0; margin-bottom:4px }
     <summary>备份</summary>
     <div class="settings-content">
       <p class="empty">账本数据保存在当前浏览器。换设备或清理浏览器前，请先生成并保存备份。</p>
-      <textarea id="bk" aria-label="备份内容" spellcheck="false"></textarea>
+      <div class="actions backup-actions">
+        <button id="export-file">导出备份文件</button>
+        <button id="import-file">从文件恢复</button>
+        <input type="file" id="backup-file" accept=".json,.txt,application/json,text/plain" hidden>
+      </div>
+      <textarea id="bk" aria-label="备份内容" placeholder="可粘贴 L2 压缩文本或旧版 JSON" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
       <div class="actions backup-actions">
         <button type="button" id="exp">生成备份</button>
         <button type="button" id="imp">恢复备份</button>
@@ -391,7 +412,7 @@ legend { padding:0; margin-bottom:4px }
       <p class="status" id="backup-msg" role="status"></p>
     </div>
   </details>
-  <footer class="version" id="version">版本 2026-12-13 · 转账与收支明细</footer>
+  <footer class="version" id="version">版本 2026-12-13 · 月历与压缩备份 V2</footer>
 </main>
 
 <div class="fab-wrap"><button class="fab" type="button" id="open-entry" aria-label="记一笔" aria-haspopup="dialog">＋</button></div>
@@ -406,6 +427,15 @@ legend { padding:0; margin-bottom:4px }
       <button data-money="danger" type="submit" value="confirm" id="confirm-action"></button>
     </div>
   </form>
+</dialog>
+<dialog class="confirm-dialog" id="month-picker" aria-labelledby="picker-year">
+  <div class="nav">
+    <button class="icon" id="year-prev" aria-label="上一年">‹</button>
+    <h2 id="picker-year" aria-live="polite"></h2>
+    <button class="icon" id="year-next" aria-label="下一年">›</button>
+  </div>
+  <div class="choices" id="month-grid"></div>
+  <footer><small>蓝点表示该月有记录</small><button class="quiet" id="close-picker">取消</button></footer>
 </dialog>
 <dialog class="sheet" id="summary" aria-labelledby="summary-title">
   <div class="sheet-panel">
@@ -465,9 +495,10 @@ const CATEGORY_HINTS = new Map([
   ['理财收益','余额宝、小荷包等的收益']
 ]);
 const $ = id => document.getElementById(id);
-const money = n => (Object.is(n, -0) ? 0 : n).toLocaleString('zh-CN', {
+const amountFormat = new Intl.NumberFormat('zh-CN', {
   minimumFractionDigits:2, maximumFractionDigits:2
 });
+const money = n => amountFormat.format(Object.is(n, -0) ? 0 : n);
 const pad = n => String(n).padStart(2, '0');
 const roundMoney = n => Math.round(n * 100) / 100;
 const netRole = n => n > 0 ? 'net-pos' : n < 0 ? 'net-neg' : 'neutral';
@@ -503,7 +534,6 @@ function accountingToday(date = new Date()) {
   const key = dayKey(date);
   return date.getHours() < prefs.dayStart ? shiftDay(key, -1) : key;
 }
-// Put all displayed data in text nodes or form values, so it is never parsed as HTML.
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -544,13 +574,14 @@ function load() {
   return emptyLedger();
 }
 function monthOffset(key, offset) {
-  const [year, index] = key.split('-').map(Number);
-  const date = new Date(year, index - 1 + offset, 1);
-  return date.getFullYear() + '-' + pad(date.getMonth() + 1);
+  const date = localDay(key + '-01');
+  date.setMonth(date.getMonth() + offset);
+  return dayKey(date).slice(0, 7);
 }
 function calendarDays(key) {
-  const [year, index] = key.split('-').map(Number);
-  return new Date(year, index, 0).getDate();
+  const date = localDay(key + '-01');
+  date.setMonth(date.getMonth() + 1, 0);
+  return date.getDate();
 }
 function elapsedDays(key) {
   const now = accountingToday();
@@ -595,11 +626,9 @@ function demoLedger() {
   const targets = fixture === 'positive' ? [-9.9, 760, -247.9] :
     fixture === 'zero' ? [-9.9, 257.8, -247.9] : [-9.9, -32, -247.9, 1.15];
   if (targets.length > data.accounts.length) data.accounts.push({id:'a4',name:'零钱',open:0});
+  const changes = buildIndex(data).balances;
   for (const [index, account] of data.accounts.entries()) {
-    const change = data.tx.reduce((sum, tx) => sum +
-      (tx.acc === account.id ? (tx.type === 'income' ? tx.amt : -tx.amt) : 0) +
-      (tx.type === 'transfer' && tx.to === account.id ? tx.amt : 0), 0);
-    account.open = roundMoney(targets[index] - change);
+    account.open = roundMoney(targets[index] - changes.get(account.id));
   }
   return data;
 }
@@ -622,8 +651,12 @@ let calendarToday = dayKey(startedAt);
 let logicalToday = accountingToday(startedAt);
 let viewedDay = logicalToday;
 let dayFollow = 'accounting';
+const originalTransfer = Symbol('originalTransfer');
 let state = demo ? demoLedger() : load();
 let month = logicalToday.slice(0, 7);
+let allMonths = false;
+let pickerYear;
+let monthBrowsing = false;
 let type = 'expense';
 let source;
 let destination;
@@ -709,19 +742,39 @@ function validFee(value) {
   return value >= 0 && Number.isSafeInteger(Math.round(value * 100)) && roundMoney(value) === value;
 }
 // A fee is a reporting view of its transfer. Only the original record is persisted.
-const originalTransfer = Symbol('originalTransfer');
 function flowEntry(t) {
   if (t.type !== 'transfer') return t;
   if (!(Number(t.fee) > 0)) return null;
   return {id:t.id, date:t.date, acc:t.acc, type:'expense', amt:Number(t.fee),
     cat:'转账手续费', note:t.note, [originalTransfer]:t};
 }
-function balances() {
-  const result = new Map(state.accounts.map(a => [a.id, Number(a.open) || 0]));
+// All mutations replace state through save(). Reuse derived data until that snapshot changes.
+let snapshot;
+function ledgerIndex() {
+  if (snapshot?.source !== state) snapshot = buildIndex(state);
+  return snapshot;
+}
+function buildIndex(book) {
+  const months = new Map();
+  const dates = new Map();
+  const daily = new Map();
+  const totals = emptyTotals();
+  const result = new Map(book.accounts.map(a => [a.id, Number(a.open) || 0]));
   function add(id, amount) {
     if (result.has(id)) result.set(id, roundMoney(result.get(id) + amount));
   }
-  for (const t of state.tx) {
+  for (const t of book.tx) {
+    const key = t.date.slice(0, 7);
+    if (!months.has(key)) months.set(key, []);
+    if (!dates.has(t.date)) {
+      dates.set(t.date, []);
+      daily.set(t.date, emptyTotals());
+    }
+    months.get(key).push(t);
+    dates.get(t.date).push(t);
+    const flow = flowEntry(t);
+    accumulate(totals, t, flow);
+    accumulate(daily.get(t.date), t, flow);
     const amount = Number(t.amt);
     add(t.acc, t.type === 'income' ? amount : -amount);
     if (t.type === 'transfer') {
@@ -729,7 +782,11 @@ function balances() {
       add(t.to, amount);
     }
   }
-  return result;
+  return {source:book, months, dates, daily, balances:result, totals,
+    names:new Map(book.accounts.map(a => [a.id, a.name])), reports:new Map()};
+}
+function balances() {
+  return ledgerIndex().balances;
 }
 function renderAccounts() {
   const result = balances();
@@ -875,7 +932,7 @@ function toggleOneoff(t, container) {
   showToast(isOneoff(next) ? '已标为一次性' : '已取消一次性标记');
 }
 function transactionNodes(groups, container, showDate = true) {
-  const accounts = new Map(state.accounts.map(a => [a.id, a.name]));
+  const accounts = ledgerIndex().names;
   const accountName = id => accounts.get(id) ?? '已删除账户';
   const summary = container.id === 'summary-list';
   const editable = container.id === 'list' || summary;
@@ -952,18 +1009,22 @@ function transactionNodes(groups, container, showDate = true) {
     return group;
   });
 }
+function emptyTotals() {
+  return {expense:0, income:0, transfer:0};
+}
+function accumulate(totals, tx, flow = flowEntry(tx)) {
+  if (tx.type === 'transfer') totals.transfer++;
+  if (flow) totals[flow.type] += Number(flow.amt);
+}
 function dayTotals(entries) {
-  const totals = {expense:0, income:0, transfer:0};
-  for (const tx of entries) {
-    if (tx.type === 'transfer') totals.transfer++;
-    const flow = flowEntry(tx);
-    if (flow) totals[flow.type] += Number(flow.amt);
-  }
+  const totals = emptyTotals();
+  for (const tx of entries) accumulate(totals, tx);
   return totals;
 }
 function renderDay() {
-  const entries = state.tx.filter(t => t.date === viewedDay).sort(recentFirst);
-  const totals = dayTotals(entries);
+  const {dates, daily} = ledgerIndex();
+  const entries = (dates.get(viewedDay) ?? []).sort(recentFirst);
+  const totals = daily.get(viewedDay) ?? emptyTotals();
   const label = relativeDayLabel(viewedDay, calendarToday);
   const title = $('today-title');
   if (title.textContent !== label) title.textContent = label;
@@ -1010,18 +1071,16 @@ function refreshDayBoundary() {
     if (entryDay !== currentEntryDate) $('date').value = entryDay = currentEntryDate;
   }
   if (month === previousMonth && previousMonth !== currentMonth) {
-    month = currentMonth;
-    expandedDates = undefined;
-    selectedSlice = selectedDay = null;
+    resetMonth(currentMonth);
   }
   if (calendarChanged || viewChanged) renderDay();
-  if (accountingChanged) renderMonth();
-  else if (viewChanged && $('summary').open) renderSummary();
+  if (accountingChanged || calendarChanged) renderMonth();
 }
 function currentDayFor(follow) {
   return follow === 'calendar' ? calendarToday : logicalToday;
 }
 function viewDay(date) {
+  monthBrowsing = false;
   viewedDay = date;
   dayFollow = date === calendarToday ? 'calendar' : null;
   $('day-actions').open = false;
@@ -1089,9 +1148,9 @@ function offerUndo(entries) {
 $('clear-day').addEventListener('click', () => {
   const date = viewedDay;
   const before = state.tx;
-  const entries = before.filter(tx => tx.date === date);
-  if (!entries.length) return;
-  const totals = dayTotals(entries);
+  const entries = ledgerIndex().dates.get(date);
+  if (!entries?.length) return;
+  const totals = ledgerIndex().daily.get(date);
   confirmAction('清空这一天', [
     `将删除 ${dayLabel(date)} 的 ${entries.length} 笔记录（支出 `, moneyNode('span', '¥' + money(totals.expense), 'expense'),
     '，收入 ', moneyNode('span', '¥' + money(totals.income), 'income'),
@@ -1108,12 +1167,21 @@ $('clear-day').addEventListener('click', () => {
     openEntry(date, null);
   });
 });
+function fillDate(rows, date) {
+  const entries = ledgerIndex().dates.get(date);
+  if (!entries) return;
+  const [group] = transactionNodes([[date, entries.sort(recentFirst)]], $('list'), false);
+  rows.replaceChildren(group);
+}
 function setDateExpanded(toggle, expanded) {
   const date = toggle.dataset.date;
   if (expanded) expandedDates.add(date);
   else expandedDates.delete(date);
   toggle.setAttribute('aria-expanded', String(expanded));
-  $(toggle.getAttribute('aria-controls')).hidden = !expanded;
+  const rows = $(toggle.getAttribute('aria-controls'));
+  if (expanded && !rows.firstChild) fillDate(rows, date);
+  if (!expanded) rows.replaceChildren();
+  rows.hidden = !expanded;
 }
 function updateDateToggle() {
   const list = $('list');
@@ -1121,20 +1189,22 @@ function updateDateToggle() {
   control.hidden = !list.querySelector('.day-toggle');
   control.textContent = list.querySelector('.day-toggle[aria-expanded="false"]') ? '全部展开' : '全部折叠';
 }
-function renderTransactions(transactions) {
+function renderTransactions() {
   const list = $('list');
-  const groups = transactionGroups(transactions);
-  if (!groups.length) {
-    list.replaceChildren(element('p', '这个月还没有记录。', 'empty'));
+  const {dates, daily} = ledgerIndex();
+  const keys = [...dates.keys()].filter(date => allMonths || date.startsWith(month)).sort().reverse();
+  $('all-months').setAttribute('aria-pressed', String(allMonths));
+  if (!keys.length) {
+    list.replaceChildren(element('p', allMonths ? '还没有记录。' : '这个月还没有记录。', 'empty'));
     updateDateToggle();
     return;
   }
-  expandedDates ??= new Set([groups[0][0]]);
-  const rowsByDate = transactionNodes(groups, list, false);
-  const sections = groups.map(([date, entries], index) => {
-    const rows = rowsByDate[index];
+  expandedDates ??= new Set([keys[0]]);
+  const sections = keys.map((date, index) => {
+    const rows = element('div');
     rows.id = `date-entries-${index}`;
     rows.hidden = !expandedDates.has(date);
+    if (!rows.hidden) fillDate(rows, date);
     const toggle = button(undefined, 'day-toggle', () => {
       setDateExpanded(toggle, !expandedDates.has(date));
       updateDateToggle();
@@ -1143,7 +1213,7 @@ function renderTransactions(transactions) {
     toggle.setAttribute('aria-controls', rows.id);
     toggle.setAttribute('aria-expanded', String(!rows.hidden));
     const totals = element('span', undefined, 'day-totals');
-    const {income, expense} = dayTotals(entries);
+    const {income, expense} = daily.get(date);
     if (roundMoney(income)) totals.append(moneyNode('span', '收入 ' + money(income), 'income'));
     if (roundMoney(expense)) totals.append(moneyNode('span', '支出 ' + money(expense), 'expense'));
     const arrow = element('span', undefined, 'day-arrow');
@@ -1159,11 +1229,14 @@ function renderTransactions(transactions) {
   updateDateToggle();
 }
 function monthData(key, exclude) {
-  const entries = state.tx.filter(t => t.date.slice(0, 7) === key);
-  const totals = {expense:0, income:0};
+  const {months, reports} = ledgerIndex();
+  const cacheKey = key + ':' + exclude + ':' + logicalToday;
+  if (reports.has(cacheKey)) return reports.get(cacheKey);
+  const entries = months.get(key) ?? [];
   const skipped = {count:0, amount:0};
   const calendar = Array(calendarDays(key)).fill(0);
   const included = [];
+  const totals = emptyTotals();
   for (const record of entries) {
     const t = flowEntry(record);
     if (!t) continue;
@@ -1174,14 +1247,16 @@ function monthData(key, exclude) {
       continue;
     }
     included.push(t);
-    totals[t.type] += amount;
+    accumulate(totals, record, t);
     const day = Number(t.date.slice(8));
     if (t.type === 'expense' && day > 0 && day <= calendar.length) calendar[day - 1] += amount;
   }
   const days = calendar.slice(0, elapsedDays(key));
   const average = days.length ? days.reduce((sum, amount) => sum + amount, 0) / days.length : 0;
-  totals.net = Math.round((totals.income - totals.expense) * 100) / 100;
-  return {key, entries, included, skipped, totals, days, calendar, average};
+  totals.net = roundMoney(totals.income - totals.expense);
+  const report = {key, included, skipped, totals, days, calendar, average};
+  if (entries.length) reports.set(cacheKey, report);
+  return report;
 }
 function renderTopExpenses(entries) {
   const list = $('top-expense');
@@ -1199,9 +1274,11 @@ function renderTopExpenses(entries) {
 }
 function renderMonth() {
   const [year, index] = month.split('-').map(Number);
-  const current = accountingToday().slice(0, 7);
-  $('mlabel').textContent = year + '年' + pad(index) + '月';
-  $('next').disabled = month >= current;
+  const current = calendarToday.slice(0, 7);
+  $('list-month').textContent = $('mlabel').textContent = year + '年' + pad(index) + '月';
+  $('return-month').hidden = month === current;
+  $('list-next').disabled = $('next').disabled = month >= current;
+  $('list-prev').disabled = $('prev').disabled = month <= '0001-01';
   const all = monthData(month, false);
   const stats = $('exclude-oneoff').checked ? monthData(month, true) : all;
   $('s-in').textContent = money(all.totals.income);
@@ -1209,24 +1286,65 @@ function renderMonth() {
   $('s-avg').textContent = money(stats.average);
   setNet($('s-net'), all.totals.net);
   renderStatistics(stats);
-  const lifetime = dayTotals(state.tx);
+  const lifetime = ledgerIndex().totals;
   $('all-in').textContent = money(lifetime.income);
   $('all-out').textContent = money(lifetime.expense);
   if ($('summary').open) renderSummary();
   renderTopExpenses(all.included);
-  renderTransactions(all.entries);
+  renderTransactions();
 }
-function selectMonth(key) {
-  if (key === month) return;
+function resetMonth(key) {
   month = key;
   expandedDates = undefined;
-  selectedSlice = null;
-  selectedDay = null;
+  selectedSlice = selectedDay = null;
+}
+function selectMonth(key) {
+  monthBrowsing = key !== calendarToday.slice(0, 7);
+  if (key === month && !allMonths) return;
+  allMonths = false;
+  resetMonth(key);
   renderMonth();
 }
-$('prev').addEventListener('click', () => selectMonth(monthOffset(month, -1)));
-$('next').addEventListener('click', () => selectMonth(monthOffset(month, 1)));
-$('mlabel').addEventListener('click', () => selectMonth(accountingToday().slice(0, 7)));
+const picker = $('month-picker');
+function renderPicker() {
+  $('picker-year').textContent = pickerYear + '年';
+  $('year-prev').disabled = pickerYear <= 1;
+  $('year-next').disabled = pickerYear >= 9999;
+  const {months} = ledgerIndex();
+  $('month-grid').replaceChildren(...Array.from({length:12}, (_, i) => {
+    const key = String(pickerYear).padStart(4, '0') + '-' + pad(i + 1);
+    const option = button((i + 1) + '月', 'choice', () => {
+      picker.close();
+      selectMonth(key);
+    });
+    option.setAttribute('aria-pressed', String(month === key));
+    option.toggleAttribute('data-records', months.has(key));
+    option.setAttribute('aria-label', option.textContent + (months.has(key) ? '，有记录' : ''));
+    return option;
+  }));
+}
+function openPicker() {
+  refreshDayBoundary();
+  pickerYear = Number(month.slice(0, 4));
+  renderPicker();
+  picker.showModal();
+  $('month-grid').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+}
+for (const prefix of ['', 'list-']) {
+  $(prefix + 'prev').addEventListener('click', () => selectMonth(monthOffset(month, -1)));
+  $(prefix + 'next').addEventListener('click', () => selectMonth(monthOffset(month, 1)));
+}
+$('mlabel').addEventListener('click', openPicker);
+$('list-month').addEventListener('click', openPicker);
+$('year-prev').addEventListener('click', () => { pickerYear--; renderPicker(); });
+$('year-next').addEventListener('click', () => { pickerYear++; renderPicker(); });
+$('close-picker').addEventListener('click', () => picker.close());
+$('return-month').addEventListener('click', () => selectMonth(dayKey(new Date()).slice(0, 7)));
+$('all-months').addEventListener('click', () => {
+  allMonths = !allMonths;
+  expandedDates = undefined;
+  renderTransactions();
+});
 $('toggle-dates').addEventListener('click', () => {
   const list = $('list');
   const expand = !!list.querySelector('.day-toggle[aria-expanded="false"]');
@@ -1302,7 +1420,9 @@ function renderSummary() {
   const {range, kind} = summarySheet.dataset;
   const label = kind === 'expense' ? '支出' : '收入';
   const period = range === 'day' ? viewedDay : range === 'month' ? month : '';
-  const entries = state.tx.filter(t => t.date.startsWith(period)).map(flowEntry).filter(t => t?.type === kind);
+  const {dates, months} = ledgerIndex();
+  const records = range === 'day' ? dates.get(period) : range === 'month' ? months.get(period) : state.tx;
+  const entries = (records ?? []).map(flowEntry).filter(t => t?.type === kind);
   const total = dayTotals(entries)[kind];
   $('summary-title').textContent = (period || '累计') + label + '明细 · 共 ' + entries.length + ' 笔';
   $('summary-total').dataset.money = kind;
@@ -1564,7 +1684,7 @@ function renderDaily(panel, data) {
     tip.style.left = Math.max(0, Math.min(center - tip.offsetWidth / 2, box.width - tip.offsetWidth)) + 'px';
     tip.style.top = Math.max(minTop, Math.min(anchor - tip.offsetHeight - 6, maxTop)) + 'px';
     const date = data.key + '-' + pad(day);
-    detailContents(detail, heading + '明细', data.entries.filter(t => t.date === date));
+    detailContents(detail, heading + '明细', ledgerIndex().dates.get(date) ?? []);
   }
   let pointerId = null;
   function point(event) {
@@ -1601,7 +1721,7 @@ function renderMonthly(panel, data) {
   const values = months.map(item => item.totals[metric]);
   const displayValue = value => metric === 'net' ? signed(value, cents) : cents(value);
   const metricRole = value => metric === 'net' ? netRole(value) : metric;
-  if (!months.some(item => item.included.some(t => t.type !== 'transfer' && (metric === 'net' || t.type === metric)))) {
+  if (!months.some(item => item.included.some(t => metric === 'net' || t.type === metric))) {
     panel.append(element('p', '最近 6 个月没有可统计的' + label + '。', 'empty'));
     return months;
   }
@@ -1812,7 +1932,8 @@ $('date-yesterday').addEventListener('click', () => {
 $('date').addEventListener('input', () => { entryDayFollow = null; });
 $('open-entry').addEventListener('click', () => {
   refreshDayBoundary();
-  openEntry(viewedDay, dayFollow);
+  if (monthBrowsing) openEntry(calendarToday, 'calendar');
+  else openEntry(viewedDay, dayFollow);
 });
 function openEntry(date, follow, edit, trigger) {
   if (sheet.open) return;
@@ -1942,10 +2063,7 @@ $('entry-form').addEventListener('submit', event => {
   const entryMonth = date.slice(0, 7);
   const fromSummary = $('summary').open;
   if (!fromSummary && month !== entryMonth) {
-    month = entryMonth;
-    expandedDates = undefined;
-    selectedSlice = null;
-    selectedDay = null;
+    resetMonth(entryMonth);
   }
   if (!fromSummary) {
     expandedDates ??= new Set();
@@ -1965,6 +2083,87 @@ $('entry-form').addEventListener('submit', event => {
   showToast(edit ? '已保存修改' : '已记下');
 });
 
+// L2 stores each field layout once, preserving missing keys, typed IDs and legacy fields.
+const indexedFields = new Set(['name','acc','to','cat','type','date']);
+function packLedger({accounts, tx, ...extra}) {
+  const layouts = new Map();
+  const values = new Map();
+  function index(map, value) {
+    if (!map.has(value)) map.set(value, map.size);
+    return map.get(value);
+  }
+  function row(record) {
+    const keys = Object.keys(record);
+    return [index(layouts, JSON.stringify(keys)), ...keys.map(key =>
+      indexedFields.has(key) ? index(values, record[key]) : record[key])];
+  }
+  const accountRows = accounts.map(row);
+  const transactions = tx.map(row);
+  return [[...layouts.keys()].map(keys => JSON.parse(keys)), [...values.keys()], accountRows, transactions, extra];
+}
+function unpackLedger([layouts, values, accounts, tx, extra]) {
+  function row([layout, ...cells]) {
+    const keys = layouts[layout];
+    if (keys.length !== cells.length) throw Error('row');
+    return Object.fromEntries(keys.map((key, i) => {
+      const cell = cells[i];
+      if (!indexedFields.has(key)) return [key, cell];
+      if (!Number.isInteger(cell) || cell < 0 || cell >= values.length) throw Error('index');
+      return [key, values[cell]];
+    }));
+  }
+  return {...extra, accounts:accounts.map(row), tx:tx.map(row)};
+}
+function base64url(bytes) {
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += 8192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
+  }
+  return btoa(chunks.join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
+}
+function unbase64url(text) {
+  const raw = atob(text.replaceAll('-','+').replaceAll('_','/'));
+  return Uint8Array.from(raw, char => char.charCodeAt(0));
+}
+async function gzipCodec(bytes, decode) {
+  const Stream = decode ? window.DecompressionStream : window.CompressionStream;
+  let codec;
+  if (Stream) {
+    try { codec = new Stream('gzip'); } catch { /* Partial support without gzip. */ }
+  }
+  if (codec) {
+    const stream = new Blob([bytes]).stream().pipeThrough(codec);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  // Older Safari loads the same-origin fallback only when a text backup needs it.
+  if (!window.fflate) await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = './vendor/fflate-0.8.2/umd/index.js';
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  if (!decode) return window.fflate.gzipSync(bytes);
+  const raw = window.fflate.gunzipSync(bytes);
+  // gunzipSync skips the gzip checksum. Verify CRC and length before offering restore.
+  const trailer = window.fflate.gzipSync(raw, {level:0}).subarray(-8);
+  if (!trailer.every((byte, i) => byte === bytes[bytes.length - 8 + i])) throw Error('checksum');
+  return raw;
+}
+async function encodeBackup(book) {
+  const bytes = new TextEncoder().encode(JSON.stringify(packLedger(book)));
+  return 'L2:' + base64url(await gzipCodec(bytes, false));
+}
+async function decodeBackup(text) {
+  const input = text.trim();
+  if (!input.startsWith('L2:')) return JSON.parse(input);
+  const bytes = unbase64url(input.slice(3).replace(/\s/g, ''));
+  if (bytes.length < 18 || new DataView(bytes.buffer).getUint32(bytes.length - 4, true) > 64 * 1024 * 1024) {
+    throw Error('gzip size');
+  }
+  const raw = await gzipCodec(bytes, true);
+  return unpackLedger(JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(raw)));
+}
 const backupInput = $('bk');
 function updateBackupTextActions() {
   $('select-backup').disabled = $('clear-backup').disabled = demo || !backupInput.value;
@@ -1988,23 +2187,8 @@ $('clear-backup').addEventListener('click', () => {
   clearBackupText();
   showStatus('backup-msg', '已清空备份文本。');
 });
-$('exp').addEventListener('click', () => {
-  if (demo) return;
-  backupInput.value = JSON.stringify(state);
-  updateBackupTextActions();
-  selectBackupText();
-  showStatus('backup-msg', '备份已生成，可以复制保存。');
-});
-$('imp').addEventListener('click', () => {
-  if (demo) return;
-  let backup;
-  try {
-    backup = JSON.parse(backupInput.value);
-    if (!isLedger(backup)) throw new Error();
-  } catch {
-    showStatus('backup-msg', '备份内容无法识别，请检查后再试。', true);
-    return;
-  }
+function confirmRestore(backup) {
+  if (!isLedger(backup)) throw Error('ledger');
   confirmAction('恢复备份', '恢复备份会覆盖当前账户和所有账目，并取消待撤销的清空操作。确定吗？', '覆盖并恢复', () => {
     if (!save(backup)) {
       showStatus('backup-msg', storageError, true);
@@ -2012,12 +2196,56 @@ $('imp').addEventListener('click', () => {
     }
     clearBackupText();
     for (const clear of pendingClears) clear.remove();
-    expandedDates = undefined;
-    selectedSlice = selectedDay = null;
+    resetMonth(month);
     renderLedger();
     renderManagement();
     showStatus('backup-msg', '已从备份恢复。');
   });
+}
+async function runBackup(action) {
+  if (demo || backupInput.readOnly) return;
+  const controls = $('backup').querySelectorAll('button');
+  backupInput.readOnly = true;
+  for (const control of controls) control.disabled = true;
+  try {
+    await action();
+  } catch {
+    showStatus('backup-msg', '备份内容无法识别，请检查后再试。', true);
+  } finally {
+    backupInput.readOnly = false;
+    for (const control of controls) control.disabled = false;
+    updateBackupTextActions();
+  }
+}
+$('exp').addEventListener('click', () => runBackup(async () => {
+  try {
+    backupInput.value = await encodeBackup(state);
+    selectBackupText();
+    showStatus('backup-msg', '已生成压缩备份，共 ' + backupInput.value.length + ' 个字符。过长时可导出文件。');
+  } catch {
+    showStatus('backup-msg', '压缩失败，请使用导出备份文件。', true);
+  }
+}));
+$('imp').addEventListener('click', () => runBackup(async () => {
+  confirmRestore(await decodeBackup(backupInput.value));
+}));
+$('export-file').addEventListener('click', () => {
+  if (demo) return;
+  const link = element('a');
+  const file = new Blob([JSON.stringify(state)], {type:'application/json'});
+  link.href = URL.createObjectURL(file);
+  link.download = 'ledger-backup-' + dayKey(new Date()) + '.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  showStatus('backup-msg', '已请求下载 ' + link.download + '，请在下载或文件中确认保存。');
+});
+$('import-file').addEventListener('click', () => $('backup-file').click());
+$('backup-file').addEventListener('change', event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (file) runBackup(async () => confirmRestore(await decodeBackup(await file.text())));
 });
 function applyColorScheme() {
   document.documentElement.dataset.colorScheme = prefs.colorScheme;
@@ -2048,7 +2276,7 @@ function setupPreferences() {
 }
 $('demo-banner').hidden = !demo;
 if (demo) {
-  $('exp').disabled = $('imp').disabled = backupInput.disabled = true;
+  for (const control of $('backup').querySelectorAll('button, input, textarea')) control.disabled = true;
   $('backup-msg').textContent = '演示模式下停用备份和恢复。';
 }
 updateBackupTextActions();
