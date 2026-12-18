@@ -70,6 +70,9 @@ label { display:grid; gap:4px; min-width:0 }
 .acc-card, .managed-edit { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; padding:6px 8px; text-align:left }
 .acc-card:active, .managed-edit:active { background:var(--accbg) }
 .edit-label { color:var(--acc); font-size:13px }
+#calibration { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end }
+#calibration button { font-size:14px; padding-inline:8px }
+#account input:read-only { background:var(--card); color:var(--mute) }
 .acc-name { display:block; color:var(--mute); font-size:13px; overflow-wrap:anywhere }
 .acc-card b { display:block; font-size:17px }
 .add-account { border:1px dashed var(--acc); background:var(--accbg); color:var(--acc); font-weight:600; min-height:52px }
@@ -403,7 +406,7 @@ legend { padding:0; margin-bottom:4px }
       <p class="status" id="backup-msg" role="status"></p>
     </div>
   </details>
-  <footer class="version" id="version">版本 2026-12-18 · 账户编辑</footer>
+  <footer class="version" id="version">版本 2026-12-18 · 余额校准</footer>
 </main>
 
 <div class="fab-wrap"><button class="fab" type="button" id="open-entry" aria-label="记一笔" aria-haspopup="dialog">＋</button></div>
@@ -446,7 +449,12 @@ legend { padding:0; margin-bottom:4px }
       <div class="entry-scroll">
         <label>账户名称<input id="newacc" placeholder="如：日常银行卡" required autofocus enterkeyhint="next" aria-describedby="account-msg"></label>
         <label>起始余额<input id="account-open" type="number" step="0.01" inputmode="decimal" data-money="neutral" placeholder="0.00" aria-describedby="account-hint account-msg"></label>
-        <p class="empty" id="account-hint">起始余额加上历史收支和转账变动后，得到当前余额。</p>
+        <div id="calibration" hidden>
+          <label>现有金额<input id="account-current" type="number" step="0.01" inputmode="decimal" aria-describedby="account-hint account-msg" readonly></label>
+          <button class="secondary" type="button" id="calibrate">编辑现有金额</button>
+          <button type="button" id="balance-sign" aria-label="切换现有金额正负" hidden>±</button>
+        </div>
+        <p class="empty" id="account-hint" aria-live="polite"></p>
       </div>
       <div class="entry-footer">
         <p class="status" id="account-msg" role="alert"></p>
@@ -507,7 +515,9 @@ const amountFormat = new Intl.NumberFormat('zh-CN', {
 });
 const money = n => amountFormat.format(Object.is(n, -0) ? 0 : n);
 const pad = n => String(n).padStart(2, '0');
-const roundMoney = n => Math.round(n * 100) / 100;
+const toCents = n => Math.round(n * 100);
+const roundMoney = n => toCents(n) / 100;
+const openingBalance = account => Number(account?.open) || 0;
 const netRole = n => n > 0 ? 'net-pos' : n < 0 ? 'net-neg' : 'neutral';
 const signed = (n, format = money) => (n < 0 ? '−' : n > 0 ? '+' : '') + format(Math.abs(n));
 function dayKey(date) {
@@ -699,17 +709,17 @@ function savePrefs(changes) {
   Object.assign(prefs, next);
   return true;
 }
-function save(next) {
-  if (!persist(STORAGE_KEY, next)) return false;
-  state = next;
-  return true;
-}
-function updateLedger(changes, statusId) {
-  if (!save({...state, ...changes})) {
+function save(next, statusId) {
+  if (!persist(STORAGE_KEY, next)) {
     if (statusId) showStatus(statusId, storageError, true);
     else showToast(storageError, true);
     return false;
   }
+  state = next;
+  return true;
+}
+function updateLedger(changes, statusId) {
+  if (!save({...state, ...changes}, statusId)) return false;
   renderLedger();
   return true;
 }
@@ -756,7 +766,7 @@ function balanceWarning() {
 }
 const balanceAmount = amount => amount < 0 ? signed(amount) : money(amount);
 function validMoney(value) {
-  return Number.isSafeInteger(Math.round(value * 100)) && roundMoney(value) === value;
+  return Number.isSafeInteger(toCents(value)) && roundMoney(value) === value;
 }
 function validFee(value) {
   return value >= 0 && validMoney(value);
@@ -779,7 +789,7 @@ function buildIndex(book) {
   const dates = new Map();
   const daily = new Map();
   const totals = emptyTotals();
-  const result = new Map(book.accounts.map(a => [a.id, Number(a.open) || 0]));
+  const result = new Map(book.accounts.map(a => [a.id, openingBalance(a)]));
   function add(id, amount) {
     if (result.has(id)) result.set(id, roundMoney(result.get(id) + amount));
   }
@@ -823,14 +833,14 @@ function renderAccounts() {
   const cards = state.accounts.map(a => accountButton(a, false, roundMoney(result.get(a.id))));
   $('accs').replaceChildren(...cards, $('show-account-form'));
   setNet($('total'), [...result.values()].reduce((sum, value) => sum + value, 0));
-  $('guide').hidden = state.tx.length > 0 || state.accounts.some(a => Number(a.open));
+  $('guide').hidden = state.tx.length > 0 || state.accounts.some(openingBalance);
 }
 function renderManagement() {
   $('managed-accounts').replaceChildren(...state.accounts.map(a => {
     const row = element('div', undefined, 'managed-row');
     const remove = button('删除账户', 'quiet', () => removeAccount(a));
     remove.setAttribute('aria-label', '删除账户 ' + a.name);
-    row.append(accountButton(a, true, Number(a.open) || 0), remove);
+    row.append(accountButton(a, true, openingBalance(a)), remove);
     return row;
   }));
 }
@@ -849,11 +859,13 @@ function removeAccount(account) {
 const accountSheet = $('account');
 const accountNameInput = $('newacc');
 const openingInput = $('account-open');
+const currentInput = $('account-current');
 let editingAccount;
 let accountFromManagement;
 function clearAccountError() {
   accountNameInput.removeAttribute('aria-invalid');
   openingInput.removeAttribute('aria-invalid');
+  currentInput.removeAttribute('aria-invalid');
   showStatus('account-msg', '');
 }
 function openAccount(account, managed = false) {
@@ -862,7 +874,14 @@ function openAccount(account, managed = false) {
   $('account-title').textContent = account ? '编辑账户' : '添加账户';
   $('save-account').textContent = account ? '保存修改' : '添加账户';
   accountNameInput.value = account?.name ?? '';
-  openingInput.value = account ? Number(account.open) || 0 : '';
+  openingInput.value = account ? openingBalance(account) : '';
+  openingInput.readOnly = false;
+  currentInput.readOnly = true;
+  $('calibration').hidden = !account;
+  $('calibrate').hidden = false;
+  $('balance-sign').hidden = true;
+  currentInput.value = account ? roundMoney(balances().get(account.id)) : '';
+  $('account-hint').textContent = account ? '校准只调整起始余额，不新增收支记录。' : '起始余额留空默认为 0。';
   clearAccountError();
   showStatus('managed-msg', '');
   showSheet(accountSheet, accountNameInput);
@@ -873,7 +892,41 @@ function accountError(input, text) {
   input.focus();
 }
 $('show-account-form').addEventListener('click', () => openAccount());
-$('account-form').addEventListener('input', clearAccountError);
+// Always calculate from the saved balance so repeated edits cannot compound the adjustment.
+function previewBalance() {
+  const calibrating = !currentInput.readOnly;
+  const source = calibrating ? currentInput : openingInput;
+  const preview = calibrating ? openingInput : currentInput;
+  const value = Number(source.value);
+  if (source.validity.badInput || (calibrating && !source.value) || !validMoney(value)) {
+    preview.value = '';
+    return false;
+  }
+  const start = toCents(openingBalance(editingAccount));
+  const current = toCents(balances().get(editingAccount.id));
+  const adjusted = toCents(value) + (calibrating ? start - current : current - start);
+  preview.value = Number.isSafeInteger(adjusted) ? adjusted / 100 : '';
+  return preview.value !== '';
+}
+$('account-form').addEventListener('input', event => {
+  clearAccountError();
+  if (editingAccount && event.target !== accountNameInput) previewBalance();
+});
+$('calibrate').addEventListener('click', () => {
+  clearAccountError();
+  openingInput.readOnly = true;
+  currentInput.readOnly = false;
+  $('calibrate').hidden = true;
+  $('balance-sign').hidden = false;
+  $('account-hint').textContent = '输入真实余额，起始余额会同步调整。点「保存修改」生效，不计入收支。';
+  currentInput.focus();
+  currentInput.select();
+});
+$('balance-sign').addEventListener('click', () => {
+  if (currentInput.value) currentInput.value = -Number(currentInput.value);
+  currentInput.dispatchEvent(new Event('input', {bubbles:true}));
+  currentInput.focus();
+});
 $('account-form').addEventListener('submit', event => {
   event.preventDefault();
   const name = accountNameInput.value.trim();
@@ -881,8 +934,11 @@ $('account-form').addEventListener('submit', event => {
   if (state.accounts.some(a => a !== editingAccount && a.name.trim() === name)) {
     return accountError(accountNameInput, '已有同名账户，请换一个名称。');
   }
+  if (!currentInput.readOnly && !previewBalance()) {
+    return accountError(currentInput, '请输入有效的现有金额，最多保留两位小数。');
+  }
   const open = Number(openingInput.value);
-  const changed = !editingAccount || open !== (Number(editingAccount.open) || 0);
+  const changed = !editingAccount || open !== openingBalance(editingAccount);
   if (openingInput.validity.badInput || (changed && !validMoney(open))) {
     return accountError(openingInput, '请输入有效的起始余额，最多保留两位小数。');
   }
@@ -924,10 +980,7 @@ function toggleOneoff(t, container) {
   const next = {...t};
   if (isOneoff(t)) delete next.oneoff;
   else next.oneoff = true;
-  if (!save({...state, tx:state.tx.map(entry => entry === t ? next : entry)})) {
-    showToast(storageError, true);
-    return;
-  }
+  if (!save({...state, tx:state.tx.map(entry => entry === t ? next : entry)})) return;
   renderDay();
   renderMonth();
   const scope = ['list','today-list'].includes(container.id) ? container : $('stat-panel');
@@ -2056,10 +2109,7 @@ $('entry-form').addEventListener('submit', event => {
   } else {
     transactions.push(tx);
   }
-  if (!save({...state, tx:transactions})) {
-    message.textContent = storageError;
-    return;
-  }
+  if (!save({...state, tx:transactions}, 'entry-msg')) return;
   if (!edit && type !== 'transfer') {
     savePrefs({[type]:{account:source, category:tx.cat}});
   }
@@ -2191,10 +2241,7 @@ $('clear-backup').addEventListener('click', () => {
 function confirmRestore(backup) {
   if (!isLedger(backup)) throw Error('ledger');
   confirmAction('恢复备份', '恢复备份会覆盖当前账户和所有账目，并取消待撤销的清空操作。确定吗？', '覆盖并恢复', () => {
-    if (!save(backup)) {
-      showStatus('backup-msg', storageError, true);
-      return;
-    }
+    if (!save(backup, 'backup-msg')) return;
     clearBackupText();
     for (const clear of pendingClears) clear.remove();
     resetMonth(month);
