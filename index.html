@@ -67,13 +67,13 @@ label { display:grid; gap:4px; min-width:0 }
 .status:not(:empty) { margin-top:6px }
 .accs, .sum { display:grid; grid-template-columns:repeat(2,1fr); gap:6px }
 .accs > * { min-width:0 }
-.acc-card { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; column-gap:2px; padding:3px 3px 3px 8px; border:1px solid var(--line); border-radius:8px }
+.acc-card, .managed-edit { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; padding:6px 8px; text-align:left }
+.acc-card:active, .managed-edit:active { background:var(--accbg) }
+.edit-label { color:var(--acc); font-size:13px }
 .acc-name { display:block; color:var(--mute); font-size:13px; overflow-wrap:anywhere }
 .acc-card b { display:block; font-size:17px }
 .add-account { border:1px dashed var(--acc); background:var(--accbg); color:var(--acc); font-weight:600; min-height:52px }
-.account-form { margin-top:8px }
 .fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px }
-.account-form .fields, .managed-row { grid-template-columns:minmax(0,1fr) auto; align-items:end }
 .nav { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:-4px 0 4px }
 .month { text-align:center; min-width:0 }
 .month small, .sum small { display:block; color:var(--mute); font-size:13px }
@@ -178,9 +178,8 @@ summary::-webkit-details-marker { display:none }
 summary::after { content:""; border-right:2px solid var(--mute); border-bottom:2px solid var(--mute); width:8px; height:8px; transform:rotate(45deg); margin:0 4px 4px 0 }
 details[open] > summary::after { transform:rotate(225deg); margin-bottom:0 }
 .settings-content { padding-bottom:12px }
-.managed-row { display:grid; gap:8px; padding:8px 0; border-bottom:1px solid var(--line) }
+.managed-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line) }
 .managed-row:last-child { border-bottom:0; padding-bottom:0 }
-.managed-row label { overflow-wrap:anywhere }
 .actions { display:flex; flex-wrap:wrap; gap:8px }
 .backup-actions button { padding-inline:8px; font-size:14px; line-height:20px }
 .fab-wrap { position:fixed; bottom:var(--fab-gap); right:calc(var(--fab-gap) + env(safe-area-inset-right, 0px)); padding-bottom:env(safe-area-inset-bottom, 0px); z-index:2 }
@@ -192,13 +191,12 @@ details[open] > summary::after { transform:rotate(225deg); margin-bottom:0 }
 #undo-notices:not(:empty) { margin-bottom:4px }
 .undo-notice { display:flex; align-items:center; gap:8px; padding:2px 4px 2px 12px; border:1px solid var(--line); border-radius:8px; color:var(--ink); background:var(--accbg); pointer-events:auto }
 .confirm-dialog { width:min(calc(100% - 24px), 400px); padding:16px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--card) }
-.confirm-dialog::backdrop { background:var(--ink); opacity:.5 }
+.confirm-dialog::backdrop, .sheet::backdrop { background:var(--ink); opacity:.5 }
 .confirm-dialog p { margin-block:8px 12px; overflow-wrap:anywhere }
 .confirm-dialog .actions { justify-content:flex-end }
 .confirm-dialog button[data-money="danger"] { border-color:var(--money-color); font-weight:700 }
 .sheet { position:fixed; inset:var(--entry-top, 0px) 0 auto; width:100%; height:var(--entry-height, 100%); max-width:none; max-height:none; margin:0; border:0; padding:0; background:transparent; color:var(--ink); overflow:hidden }
 .sheet[open] { display:flex; justify-content:center; align-items:flex-end }
-.sheet::backdrop { background:var(--ink); opacity:.5 }
 .sheet-panel { display:flex; flex-direction:column; width:min(100%, 600px); max-height:90%; overflow:hidden; background:var(--card); border:1px solid var(--line); border-bottom:0; border-radius:16px 16px 0 0 }
 .sheet-header { display:flex; justify-content:space-between; align-items:center; min-height:50px; padding-inline:12px }
 .sheet form { display:flex; flex-direction:column; min-height:0 }
@@ -288,22 +286,15 @@ legend { padding:0; margin-bottom:4px }
   <p class="total money" id="total" data-money="neutral">0.00</p>
   <section class="panel guide" id="guide" aria-labelledby="guide-title" hidden>
     <h2 id="guide-title">开始记账</h2>
-    <p>第一步：点账户卡片右上角的“⋯”，设置每个账户现在的余额。</p>
+    <p>第一步：点账户卡片，设置账户名称和起始余额。</p>
     <p>第二步：点右下角的＋记第一笔。</p>
   </section>
 
   <section class="panel" aria-labelledby="accounts-title">
     <h2 id="accounts-title">账户</h2>
     <div class="accs" id="accs">
-      <button class="add-account" type="button" id="show-account-form" aria-expanded="false" aria-controls="account-form">＋ 添加账户</button>
+      <button class="add-account" type="button" id="show-account-form" aria-haspopup="dialog">＋ 添加账户</button>
     </div>
-    <form class="account-form" id="account-form" novalidate hidden>
-      <div class="fields">
-        <label>新账户名称<input id="newacc" placeholder="如：日常银行卡" aria-describedby="account-msg" required enterkeyhint="done"></label>
-        <button class="secondary" type="submit">添加账户</button>
-      </div>
-    </form>
-    <p class="status" id="account-msg" role="status"></p>
   </section>
 
   <section class="panel today-panel" aria-labelledby="today-title">
@@ -412,7 +403,7 @@ legend { padding:0; margin-bottom:4px }
       <p class="status" id="backup-msg" role="status"></p>
     </div>
   </details>
-  <footer class="version" id="version">版本 2026-12-13 · 月历与压缩备份 V2</footer>
+  <footer class="version" id="version">版本 2026-12-18 · 账户编辑</footer>
 </main>
 
 <div class="fab-wrap"><button class="fab" type="button" id="open-entry" aria-label="记一笔" aria-haspopup="dialog">＋</button></div>
@@ -446,6 +437,22 @@ legend { padding:0; margin-bottom:4px }
       <h3>交易记录</h3>
       <div id="summary-list"></div>
     </div>
+  </div>
+</dialog>
+<dialog class="sheet" id="account" aria-labelledby="account-title">
+  <div class="sheet-panel">
+    <header class="sheet-header"><h2 id="account-title"></h2><button class="quiet" id="close-account">取消</button></header>
+    <form id="account-form" novalidate>
+      <div class="entry-scroll">
+        <label>账户名称<input id="newacc" placeholder="如：日常银行卡" required autofocus enterkeyhint="next" aria-describedby="account-msg"></label>
+        <label>起始余额<input id="account-open" type="number" step="0.01" inputmode="decimal" data-money="neutral" placeholder="0.00" aria-describedby="account-hint account-msg"></label>
+        <p class="empty" id="account-hint">起始余额加上历史收支和转账变动后，得到当前余额。</p>
+      </div>
+      <div class="entry-footer">
+        <p class="status" id="account-msg" role="alert"></p>
+        <button class="primary" type="submit" id="save-account"></button>
+      </div>
+    </form>
   </div>
 </dialog>
 <dialog class="sheet" id="entry" aria-labelledby="entry-title">
@@ -566,12 +573,17 @@ function isLedger(value) {
 function emptyLedger() {
   return {accounts:[{id:'a1',name:'微信',open:0},{id:'a2',name:'余额宝',open:0},{id:'a3',name:'小荷包',open:0}],tx:[]};
 }
-function load() {
+function readStored(key) {
+  if (demo) return null;
   try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (isLedger(value)) return value;
-  } catch {}
-  return emptyLedger();
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+function load() {
+  const value = readStored(STORAGE_KEY);
+  return isLedger(value) ? value : emptyLedger();
 }
 function monthOffset(key, offset) {
   const date = localDay(key + '-01');
@@ -633,12 +645,7 @@ function demoLedger() {
   return data;
 }
 function loadPrefs() {
-  let saved;
-  if (!demo) {
-    try {
-      saved = JSON.parse(localStorage.getItem(PREFS_KEY));
-    } catch {}
-  }
+  const saved = readStored(PREFS_KEY);
   const dayStart = saved?.dayStart;
   return {...saved, expense:saved?.expense ?? {}, income:saved?.income ?? {},
     dayStart:Number.isInteger(dayStart) && dayStart >= 0 && dayStart <= 6 ? dayStart : 0,
@@ -677,23 +684,33 @@ let editingEntry;
 let addDraft;
 const pendingClears = new Set();
 const undoOrder = new Map();
+function persist(key, value) {
+  if (demo) return true;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
 function savePrefs(changes) {
   const next = {...prefs, ...changes};
-  if (!demo) {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { return false; }
-  }
+  if (!persist(PREFS_KEY, next)) return false;
   Object.assign(prefs, next);
   return true;
 }
 function save(next) {
-  if (!demo) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      return false;
-    }
-  }
+  if (!persist(STORAGE_KEY, next)) return false;
   state = next;
+  return true;
+}
+function updateLedger(changes, statusId) {
+  if (!save({...state, ...changes})) {
+    if (statusId) showStatus(statusId, storageError, true);
+    else showToast(storageError, true);
+    return false;
+  }
+  renderLedger();
   return true;
 }
 function showToast(text, error = false) {
@@ -738,8 +755,11 @@ function balanceWarning() {
   return moneyNode('span', '负余额', 'warn', 'balance-warning');
 }
 const balanceAmount = amount => amount < 0 ? signed(amount) : money(amount);
+function validMoney(value) {
+  return Number.isSafeInteger(Math.round(value * 100)) && roundMoney(value) === value;
+}
 function validFee(value) {
-  return value >= 0 && Number.isSafeInteger(Math.round(value * 100)) && roundMoney(value) === value;
+  return value >= 0 && validMoney(value);
 }
 // A fee is a reporting view of its transfer. Only the original record is persisted.
 function flowEntry(t) {
@@ -788,115 +808,99 @@ function buildIndex(book) {
 function balances() {
   return ledgerIndex().balances;
 }
+function accountButton(account, managed, amount) {
+  const edit = button(undefined, managed ? 'managed-edit' : 'acc-card', () => openAccount(account, managed));
+  edit.setAttribute('aria-haspopup', 'dialog');
+  const info = element('span');
+  info.append(element('span', account.name + (managed ? ' · 起始余额' : ''), 'acc-name'),
+    moneyNode('b', balanceAmount(amount)));
+  if (!managed && amount < 0) info.append(balanceWarning());
+  edit.append(info, element('span', '编辑', 'edit-label'));
+  return edit;
+}
 function renderAccounts() {
   const result = balances();
-  const addAccount = $('show-account-form');
-  const cards = state.accounts.map(a => {
-    const card = element('div', undefined, 'acc-card');
-    const info = element('div');
-    const balance = roundMoney(result.get(a.id));
-    info.append(element('span', a.name, 'acc-name'), moneyNode('b', balanceAmount(balance)));
-    if (balance < 0) info.append(balanceWarning());
-    const manage = button('⋯', 'icon quiet', () => {
-      $('account-management').open = true;
-      const row = $('managed-accounts').children[state.accounts.indexOf(a)];
-      row.scrollIntoView({block:'center'});
-      row.focus({preventScroll:true});
-    });
-    manage.setAttribute('aria-label', `管理账户 ${a.name}`);
-    card.append(info, manage);
-    return card;
-  });
-  for (const card of $('accs').querySelectorAll('.acc-card')) card.remove();
-  addAccount.before(...cards);
-  const total = [...result.values()].reduce((sum, value) => sum + value, 0);
-  setNet($('total'), total);
+  const cards = state.accounts.map(a => accountButton(a, false, roundMoney(result.get(a.id))));
+  $('accs').replaceChildren(...cards, $('show-account-form'));
+  setNet($('total'), [...result.values()].reduce((sum, value) => sum + value, 0));
   $('guide').hidden = state.tx.length > 0 || state.accounts.some(a => Number(a.open));
 }
 function renderManagement() {
   $('managed-accounts').replaceChildren(...state.accounts.map(a => {
     const row = element('div', undefined, 'managed-row');
-    row.tabIndex = -1;
-    const label = element('label', `${a.name} · 起始余额`);
-    const input = element('input');
-    input.type = 'number';
-    input.dataset.money = 'neutral';
-    input.step = '0.01';
-    input.inputMode = 'decimal';
-    input.value = Number(a.open) || 0;
-    input.addEventListener('change', () => {
-      const open = Number(input.value) || 0;
-      const accounts = state.accounts.map(account => account.id === a.id ? {...account, open} : account);
-      if (save({...state, accounts})) {
-        renderAccounts();
-        if (statTab === 'assets') renderStatistics();
-        showStatus('managed-msg', '已更新起始余额。');
-      } else {
-        input.value = state.accounts.find(account => account.id === a.id).open;
-        showStatus('managed-msg', storageError, true);
-      }
-    });
-    const remove = button('删除账户', 'quiet', () => {
-      const usesAccount = t => t.acc === a.id || t.to === a.id;
-      if (state.tx.some(usesAccount) || [...pendingClears].some(clear => clear.entries.some(usesAccount))) {
-        showStatus('managed-msg', '这个账户已有记录或有待撤销的记录，不能删除。', true);
-      } else if (state.accounts.length < 2) {
-        showStatus('managed-msg', '至少保留一个账户。', true);
-      } else {
-        confirmAction('删除账户', '确定删除「' + a.name + '」吗？', '确认删除', () => {
-          if (!save({...state, accounts:state.accounts.filter(account => account.id !== a.id)})) {
-            showStatus('managed-msg', storageError, true);
-            return;
-          }
-          renderAccounts();
-          renderManagement();
-          if (statTab === 'assets') renderStatistics();
-          $('account-management').querySelector('summary').focus();
-          showStatus('managed-msg', '已删除账户。');
-        });
-      }
-    });
-    remove.setAttribute('aria-label', `删除账户 ${a.name}`);
-    label.append(input);
-    row.append(label, remove);
+    const remove = button('删除账户', 'quiet', () => removeAccount(a));
+    remove.setAttribute('aria-label', '删除账户 ' + a.name);
+    row.append(accountButton(a, true, Number(a.open) || 0), remove);
     return row;
   }));
 }
-function setAccountForm(open) {
-  $('account-form').hidden = !open;
-  $('show-account-form').setAttribute('aria-expanded', String(open));
-  if (open) $('newacc').focus();
+function removeAccount(account) {
+  const uses = t => t.acc === account.id || t.to === account.id;
+  if (state.tx.some(uses) || [...pendingClears].some(clear => clear.entries.some(uses))) {
+    return showStatus('managed-msg', '这个账户已有记录或有待撤销的记录，不能删除。', true);
+  }
+  if (state.accounts.length < 2) return showStatus('managed-msg', '至少保留一个账户。', true);
+  confirmAction('删除账户', '确定删除「' + account.name + '」吗？', '确认删除', () => {
+    if (!updateLedger({accounts:state.accounts.filter(a => a !== account)}, 'managed-msg')) return;
+    $('account-management').querySelector('summary').focus();
+    showStatus('managed-msg', '已删除账户。');
+  });
 }
-$('show-account-form').addEventListener('click', () => {
+const accountSheet = $('account');
+const accountNameInput = $('newacc');
+const openingInput = $('account-open');
+let editingAccount;
+let accountFromManagement;
+function clearAccountError() {
+  accountNameInput.removeAttribute('aria-invalid');
+  openingInput.removeAttribute('aria-invalid');
   showStatus('account-msg', '');
-  setAccountForm($('account-form').hidden);
-});
-$('newacc').addEventListener('input', () => {
-  $('newacc').removeAttribute('aria-invalid');
-  showStatus('account-msg', '');
-});
+}
+function openAccount(account, managed = false) {
+  editingAccount = account;
+  accountFromManagement = managed;
+  $('account-title').textContent = account ? '编辑账户' : '添加账户';
+  $('save-account').textContent = account ? '保存修改' : '添加账户';
+  accountNameInput.value = account?.name ?? '';
+  openingInput.value = account ? Number(account.open) || 0 : '';
+  clearAccountError();
+  showStatus('managed-msg', '');
+  showSheet(accountSheet, accountNameInput);
+}
+function accountError(input, text) {
+  showStatus('account-msg', text, true);
+  input.setAttribute('aria-invalid', 'true');
+  input.focus();
+}
+$('show-account-form').addEventListener('click', () => openAccount());
+$('account-form').addEventListener('input', clearAccountError);
 $('account-form').addEventListener('submit', event => {
   event.preventDefault();
-  const field = $('newacc');
-  const name = field.value.trim();
-  if (!name) {
-    showStatus('account-msg', '请先输入新账户名称。', true);
-    field.setAttribute('aria-invalid', 'true');
-    field.focus();
-    return;
+  const name = accountNameInput.value.trim();
+  if (!name) return accountError(accountNameInput, '请输入账户名称。');
+  if (state.accounts.some(a => a !== editingAccount && a.name.trim() === name)) {
+    return accountError(accountNameInput, '已有同名账户，请换一个名称。');
   }
-  const id = 'a' + crypto.getRandomValues(new Uint32Array(2)).join('-');
-  if (!save({...state, accounts:[...state.accounts, {id,name,open:0}]})) {
-    showStatus('account-msg', storageError, true);
-    return;
+  const open = Number(openingInput.value);
+  const changed = !editingAccount || open !== (Number(editingAccount.open) || 0);
+  if (openingInput.validity.badInput || (changed && !validMoney(open))) {
+    return accountError(openingInput, '请输入有效的起始余额，最多保留两位小数。');
   }
-  field.value = '';
-  setAccountForm(false);
-  renderAccounts();
-  renderManagement();
-  if (statTab === 'assets') renderStatistics();
-  $('show-account-form').focus({preventScroll:true});
-  showStatus('account-msg', `已添加「${name}」。`);
+  const accounts = [...state.accounts];
+  const index = accounts.indexOf(editingAccount);
+  if (editingAccount) {
+    if (index < 0) return showStatus('account-msg', '账户已变更，请重新打开。', true);
+    accounts[index] = {...editingAccount, name};
+    if (changed) accounts[index].open = open;
+  } else {
+    const id = 'a' + crypto.getRandomValues(new Uint32Array(2)).join('-');
+    accounts.push({id, name, open});
+  }
+  if (!updateLedger({accounts}, 'account-msg')) return;
+  hideSheet(accountSheet);
+  const target = accountFromManagement ? $('managed-accounts').children[index].firstElementChild : $('accs').children[index];
+  (target ?? $('show-account-form')).focus({preventScroll:true});
+  showToast(editingAccount ? '已保存账户修改' : '已添加账户');
 });
 
 function categoryName(t) {
@@ -993,13 +997,9 @@ function transactionNodes(groups, container, showDate = true) {
         const prompt = t[originalTransfer] ? '删除手续费会一并删除原转账，两个账户的余额都会恢复。确定删除整笔转账吗？' :
           '确定删除这笔记录吗？账户余额会随之变化。';
         confirmAction('删除这笔记录', prompt, '确认删除', () => {
-          if (save({...state, tx:state.tx.filter(entry => entry !== record)})) {
-            renderLedger();
-            const focusId = {'today-list':'today-date', list:'list-title'}[container.id] ?? 'stat-panel';
-            $(focusId).focus({preventScroll:true});
-          } else {
-            showToast(storageError, true);
-          }
+          if (!updateLedger({tx:state.tx.filter(entry => entry !== record)})) return;
+          const focusId = {'today-list':'today-date', list:'list-title'}[container.id] ?? 'stat-panel';
+          $(focusId).focus({preventScroll:true});
         });
       });
       remove.setAttribute('aria-label', t[originalTransfer] ? '删除原转账和手续费' : '删除这笔');
@@ -1044,8 +1044,13 @@ function renderDay() {
   list.replaceChildren(...(entries.length ? transactionNodes([[viewedDay, entries]], list, false) :
     [element('p', '这一天还没有记录。', 'empty')]));
 }
+let managedAccounts;
 function renderLedger() {
   renderAccounts();
+  if (managedAccounts !== state.accounts) {
+    renderManagement();
+    managedAccounts = state.accounts;
+  }
   renderDay();
   renderMonth();
 }
@@ -1074,7 +1079,7 @@ function refreshDayBoundary() {
     resetMonth(currentMonth);
   }
   if (calendarChanged || viewChanged) renderDay();
-  if (accountingChanged || calendarChanged) renderMonth();
+  renderMonth();
 }
 function currentDayFor(follow) {
   return follow === 'calendar' ? calendarToday : logicalToday;
@@ -1130,13 +1135,8 @@ function offerUndo(entries) {
     }
     const rank = tx => undoOrder.get(tx.id) ?? Infinity;
     const transactions = [...state.tx, ...entries].sort((first, second) => rank(first) - rank(second));
-    if (!save({...state, tx:transactions})) {
-      if ($('entry').open) $('entry-msg').textContent = storageError;
-      else showToast(storageError, true);
-      return;
-    }
+    if (!updateLedger({tx:transactions}, $('entry').open ? 'entry-msg' : null)) return;
     remove();
-    renderLedger();
     if ($('entry').open) $('amt').focus({preventScroll:true});
     else $('today-title').focus({preventScroll:true});
     showToast('已撤销清空');
@@ -1156,13 +1156,9 @@ $('clear-day').addEventListener('click', () => {
     '，收入 ', moneyNode('span', '¥' + money(totals.income), 'income'),
     `，转账 ${totals.transfer} 笔）。账户余额会随之变化。确定吗？`
   ], '清空这一天', () => {
-    if (!save({...state, tx:state.tx.filter(tx => tx.date !== date)})) {
-      showToast(storageError, true);
-      return;
-    }
+    if (!updateLedger({tx:before.filter(tx => tx.date !== date)})) return;
     for (const tx of before) if (!undoOrder.has(tx.id)) undoOrder.set(tx.id, undoOrder.size);
     $('day-actions').open = false;
-    renderLedger();
     offerUndo(entries);
     openEntry(date, null);
   });
@@ -1455,10 +1451,7 @@ for (const card of document.querySelectorAll('.sum button[data-range]')) {
     $('summary-scroll').scrollTop = 0;
   });
 }
-$('close-summary').addEventListener('click', () => summarySheet.close());
-summarySheet.addEventListener('click', event => {
-  if (event.target === summarySheet) summarySheet.close();
-});
+bindSheetClose(summarySheet, () => summarySheet.close());
 summarySheet.addEventListener('close', () => document.body.classList.remove('summary-open'));
 function renderComposition(panel, data) {
   const kind = compositionType;
@@ -1910,13 +1903,29 @@ $('seg').addEventListener('click', event => {
   renderEntry();
 });
 const sheet = $('entry');
-function fitEntryViewport() {
-  if (!sheet.open || !window.visualViewport) return;
-  sheet.style.setProperty('--entry-top', window.visualViewport.offsetTop + 'px');
-  sheet.style.setProperty('--entry-height', window.visualViewport.height + 'px');
+function fitSheetViewport() {
+  const dialog = accountSheet.open ? accountSheet : sheet;
+  if (!dialog.open || !window.visualViewport) return;
+  dialog.style.setProperty('--entry-top', window.visualViewport.offsetTop + 'px');
+  dialog.style.setProperty('--entry-height', window.visualViewport.height + 'px');
 }
-window.visualViewport?.addEventListener('resize', fitEntryViewport);
-window.visualViewport?.addEventListener('scroll', fitEntryViewport);
+window.visualViewport?.addEventListener('resize', fitSheetViewport);
+window.visualViewport?.addEventListener('scroll', fitSheetViewport);
+function showSheet(dialog, focus) {
+  savedScroll = window.scrollY;
+  document.body.style.top = `-${savedScroll}px`;
+  document.body.classList.add('sheet-open');
+  dialog.showModal();
+  dialog.querySelector('.entry-scroll').scrollTop = 0;
+  focus.focus({preventScroll:true});
+  fitSheetViewport();
+}
+function hideSheet(dialog) {
+  dialog.close();
+  document.body.classList.remove('sheet-open');
+  document.body.style.removeProperty('top');
+  window.scrollTo(0, savedScroll);
+}
 function setEntryDate(date, follow) {
   $('date').value = entryDay = date;
   entryDayFollow = follow;
@@ -1953,23 +1962,14 @@ function openEntry(date, follow, edit, trigger) {
   $('entry-oneoff').checked = !!edit && isOneoff(edit);
   $('entry-title').textContent = edit ? '编辑记录' : '记一笔';
   $('add').textContent = edit ? '保存修改' : '记下';
-  savedScroll = window.scrollY;
-  document.body.style.top = `-${savedScroll}px`;
-  document.body.classList.add('sheet-open');
   renderEntry();
   $('entry-msg').textContent = '';
   $('entry-msg').before($('undo-notices'));
-  sheet.showModal();
-  $('entry-scroll').scrollTop = 0;
-  $('amt').focus({preventScroll:true});
-  fitEntryViewport();
+  showSheet(sheet, $('amt'));
 }
 function closeEntry() {
-  sheet.close();
+  hideSheet(sheet);
   $('undo-home').append($('undo-notices'));
-  document.body.classList.remove('sheet-open');
-  document.body.style.removeProperty('top');
-  window.scrollTo(0, savedScroll);
   let returnFocus = $('open-entry');
   if (addDraft) {
     type = addDraft.type;
@@ -1981,17 +1981,21 @@ function closeEntry() {
   editingEntry = addDraft = undefined;
   returnFocus.focus({preventScroll:true});
 }
-$('close-entry').addEventListener('click', closeEntry);
-sheet.addEventListener('cancel', event => {
-  event.preventDefault();
-  closeEntry();
-});
-let shadePress = false;
-sheet.addEventListener('pointerdown', event => { shadePress = event.target === sheet; });
-sheet.addEventListener('click', event => {
-  if (shadePress && event.target === sheet) closeEntry();
-  shadePress = false;
-});
+function bindSheetClose(dialog, close) {
+  $('close-' + dialog.id).addEventListener('click', close);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    close();
+  });
+  let shadePress = false;
+  dialog.addEventListener('pointerdown', event => { shadePress = event.target === dialog; });
+  dialog.addEventListener('click', event => {
+    if (shadePress && event.target === dialog) close();
+    shadePress = false;
+  });
+}
+bindSheetClose(sheet, closeEntry);
+bindSheetClose(accountSheet, () => hideSheet(accountSheet));
 function nextTransactionId() {
   const ids = new Set(state.tx.map(t => String(t.id)));
   for (const clear of pendingClears) {
@@ -2043,8 +2047,7 @@ $('entry-form').addEventListener('submit', event => {
   else delete tx.oneoff;
   const transactions = [...state.tx];
   if (edit) {
-    // Imported ledgers can contain duplicate IDs. Also match the record that opened the sheet.
-    const index = transactions.findIndex(entry => entry.id === edit.id && entry === edit);
+    const index = transactions.indexOf(edit);
     if (index < 0) {
       message.textContent = '这笔记录已变更，请关闭后重新打开。';
       return;
@@ -2062,10 +2065,8 @@ $('entry-form').addEventListener('submit', event => {
   }
   const entryMonth = date.slice(0, 7);
   const fromSummary = $('summary').open;
-  if (!fromSummary && month !== entryMonth) {
-    resetMonth(entryMonth);
-  }
   if (!fromSummary) {
+    if (month !== entryMonth) resetMonth(entryMonth);
     expandedDates ??= new Set();
     expandedDates.add(date);
   }
@@ -2198,7 +2199,6 @@ function confirmRestore(backup) {
     for (const clear of pendingClears) clear.remove();
     resetMonth(month);
     renderLedger();
-    renderManagement();
     showStatus('backup-msg', '已从备份恢复。');
   });
 }
@@ -2283,7 +2283,6 @@ updateBackupTextActions();
 window.addEventListener('pageshow', updateBackupTextActions);
 setupPreferences();
 renderLedger();
-renderManagement();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDayBoundary(); });
 window.addEventListener('pageshow', refreshDayBoundary);
 window.addEventListener('focus', refreshDayBoundary);
